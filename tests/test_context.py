@@ -259,8 +259,13 @@ def test_nothing_produces_a_treatment_label() -> None:
     assert set(vars(cite)) == {
         "code", "section", "form", "verifiable", "raw",
         "depth", "quote", "parenthetical",
+        # A count like `depth`: how many occurrences took their code from the
+        # document's own note. It says where the code came from, not what the
+        # document thinks of the authority.
+        "declared_depth",
     }
-    # And each of the three carries source text or a count, nothing derived.
+    # And each carries source text or a count, nothing derived.
     assert cite.depth == 1
+    assert cite.declared_depth == 0
     assert cite.quote in text
     assert cite.parenthetical in text

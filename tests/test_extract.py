@@ -328,6 +328,96 @@ def test_document_default_note_is_not_indexed() -> None:
     assert codes(text) == set()
 
 
+# --- the document's own default note, when the caller asks for it -------------
+#
+# Off by default (the test above). With include_declared, a bare section under
+# "All further statutory references are to the X Code" is kept and labeled.
+# The texts follow the shapes in test_scanner.py; the sentences are invented.
+
+_GOV_NOTE = (
+    "Claims must be presented first. (§ 911.2, subd. (a).) Code of Civil "
+    "Procedure section 473 does not help. (§ 945.4.) Government Code section "
+    "911.2 sets the time. (§ 911.2.)\n\n"
+    "1 All further statutory references are to the Government Code unless "
+    "otherwise indicated."
+)
+
+
+def _declared(text: str) -> dict[tuple[str, str], tuple[str, int, int]]:
+    return {
+        (c.code, c.section): (c.form, c.depth, c.declared_depth)
+        for c in extract(text, include_declared=True)
+    }
+
+
+def test_declared_default_is_kept_and_labeled_when_asked_for() -> None:
+    got = _declared(_GOV_NOTE)
+    # Cited only bare: every occurrence is inferred, and the form says so.
+    assert got[("GOV", "945.4")] == ("section-declared", 1, 1)
+    # Named once and cited bare twice: a named row, with the inferred share counted.
+    assert got[("GOV", "911.2")] == ("section", 3, 2)
+    # A code named beside its section is untouched by the note.
+    assert got[("CCP", "473")] == ("section", 1, 0)
+    assert set(got) == {("GOV", "945.4"), ("GOV", "911.2"), ("CCP", "473")}
+
+
+def test_declared_only_flag_and_raw() -> None:
+    by_key = {(c.code, c.section): c for c in extract(_GOV_NOTE, include_declared=True)}
+    assert by_key[("GOV", "945.4")].declared_only
+    assert not by_key[("GOV", "911.2")].declared_only
+    assert "Government Code section 911.2" in by_key[("GOV", "911.2")].raw
+
+
+def test_declared_default_changes_nothing_unless_asked_for() -> None:
+    plain = extract(_GOV_NOTE)
+    assert {(c.code, c.section, c.depth, c.declared_depth) for c in plain} == {
+        ("GOV", "911.2", 1, 0), ("CCP", "473", 1, 0),
+    }
+
+
+def test_declared_default_never_keeps_id_or_carried_codes() -> None:
+    text = (
+        "The Government Code governs here. Section 54953 requires notice. "
+        "(Gov. Code, § 54954.) It must be posted. (Id., § 54954.2.)"
+    )
+    assert set(_declared(text)) == {("GOV", "54954")}
+
+
+def test_declared_default_leaves_out_former_sections() -> None:
+    text = (
+        "Under former section 6254 the record was exempt. Section 7920.000 "
+        "now applies.\n\n1 Undesignated statutory references are to the "
+        "Government Code."
+    )
+    assert set(_declared(text)) == {("GOV", "7920.000")}
+
+
+def test_declared_default_to_a_local_code_gives_nothing() -> None:
+    text = (
+        "The permit was denied under section 12.22.\n\n3 Undesignated section "
+        "references are to the Los Angeles Administrative Code."
+    )
+    assert _declared(text) == {}
+
+
+def test_another_states_code_is_not_handed_to_the_declared_default() -> None:
+    text = (
+        "All further statutory references are to the Penal Code. "
+        "Texas Penal Code section 19.02 differs. Section 187 applies."
+    )
+    assert _declared(text) == {("PEN", "187"): ("section-declared", 1, 1)}
+
+
+def test_declared_plural_list_keeps_each_section() -> None:
+    text = (
+        "Sections 187 and 189 define the offense.\n\n1 All further statutory "
+        "references are to the Penal Code."
+    )
+    got = _declared(text)
+    assert got[("PEN", "187")] == ("section-declared", 1, 1)
+    assert got[("PEN", "189")] == ("section-declared", 1, 1)
+
+
 @pytest.mark.parametrize(
     "text",
     [
