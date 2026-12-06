@@ -54,12 +54,22 @@ class _Occurrence:
 class ExtractedCite:
     code: str
     section: str
-    form: str          # 'section' | 'ccr' | 'range' | 'commencing' | '*-bare'
+    form: str          # 'section' | 'ccr' | 'range' | 'commencing' | '*-bare' | '*-declared'
     verifiable: bool
     raw: str
     depth: int = 1
     quote: str | None = None
     parenthetical: str | None = None
+    # How many of `depth` took their code from the document's own "further
+    # statutory references are to the X Code" note. Always 0 unless the caller
+    # asked for `include_declared`.
+    declared_depth: int = 0
+
+    @property
+    def declared_only(self) -> bool:
+        """True when no occurrence names the code: every one is inferred from
+        the document's note. The form then ends in '-declared'."""
+        return self.declared_depth == self.depth
 
     @property
     def quoted(self) -> bool:
@@ -72,12 +82,16 @@ def _occurrences(
     field_no: int,
     default_code: str | None = None,
     default_range: tuple[int, int] | None = None,
+    include_declared: bool = False,
 ) -> list[_Occurrence]:
     """Every citation occurrence in one text field, in no particular order.
 
     `default_code` / `default_range`: see `extract`. A section reference with
     no explicit code name is attributed to the default only if its number is
     inside the range; such occurrences carry a '-bare' form suffix.
+
+    `include_declared`: see `extract`. A section whose code comes from the
+    document's own note carries a '-declared' form suffix.
     """
     out: list[_Occurrence] = []
 
@@ -125,7 +139,15 @@ def _occurrences(
             continue
         # The scanner also infers codes from context (Id., the document's
         # default note, carry-forward). This index stores only what the text
-        # names; the corpus default is handled, range-guarded, in 1b.
+        # names; the corpus default is handled, range-guarded, in 1b. The one
+        # inferred kind a caller may ask for is the document's own note, kept
+        # apart by its form. "Id." and carry-forward are never kept.
+        if c.attribution == "document_default":
+            if include_declared and c.law_code != "CONS":
+                kept_spans.add((c.span_start, c.span_end))
+                form = "range-declared" if c.range_end else "section-declared"
+                add(c.law_code, c.section_num, form, True, c.raw, c.span_start, c.span_end)
+            continue
         if not named_explicitly(c, strict_first):
             continue
         # A Constitution section is meaningless without its article: every
@@ -227,9 +249,17 @@ def _merge_overlapping(spans: list[_Occurrence]) -> list[_Occurrence]:
     kept: list[_Occurrence] = []
     for occ in sorted(spans, key=lambda o: (o.start, -(o.end - o.start))):
         if kept and occ.start < kept[-1].end:
+            # The same words seen twice. If one sighting names the code and the
+            # other inferred it, the words name it.
+            if _is_declared(kept[-1]) and not _is_declared(occ):
+                kept[-1] = occ
             continue
         kept.append(occ)
     return kept
+
+
+def _is_declared(occ: _Occurrence) -> bool:
+    return occ.form.endswith("-declared")
 
 
 def _section_in_range(section: str, rng: tuple[int, int]) -> bool:
@@ -243,6 +273,7 @@ def extract(
     *texts: str | None,
     default_code: str | None = None,
     default_range: tuple[int, int] | None = None,
+    include_declared: bool = False,
 ) -> list[ExtractedCite]:
     """Extract every citation from one or more text fields.
 
@@ -267,6 +298,23 @@ def extract(
     bare "Section 82044" in an FPPC document can only be that Act, while a bare
     "Section 1090" or "Section 5.32" in the same document is still declined.
     Default-attributed cites carry a '-bare' form so they can be told apart.
+
+    `include_declared` -- off unless asked for. Appellate opinions name a code
+    once ("All further statutory references are to the Penal Code") and then
+    cite it bare, so the named-only rule misses about as many section
+    references as it keeps. When set, a bare section whose code comes from the
+    document's OWN note is kept as well. This is an inference, and it is
+    labeled as one in two places so no reader can mistake it for a named cite:
+
+    * `declared_depth` counts the occurrences, out of `depth`, that took their
+      code from the note;
+    * a citation with no named occurrence at all has `declared_only` true and a
+      form ending in '-declared'.
+
+    On 258 published opinions the note agreed with a careful reader 93% of the
+    time (`models.Attribution`). The other inferred kinds, "Id." and the code
+    most recently mentioned, agreed about half the time and are never kept.
+    "Former" sections and the Constitution are left out as before.
     """
     if (default_code is None) != (default_range is None):
         raise ValueError("default_code and default_range must be given together")
@@ -275,7 +323,9 @@ def extract(
     for field_no, text in enumerate(texts):
         if not text:
             continue
-        for occ in _occurrences(text, field_no, default_code, default_range):
+        for occ in _occurrences(
+            text, field_no, default_code, default_range, include_declared
+        ):
             per_key.setdefault((occ.code, occ.section), []).append(occ)
 
     out: list[ExtractedCite] = []
@@ -288,7 +338,10 @@ def extract(
             merged += _merge_overlapping([o for o in spans if o.field_no == field_no])
         merged.sort(key=lambda o: (o.field_no, o.start))
 
-        first = merged[0]
+        # A citation the text names anywhere is described by that naming; the
+        # declared form and raw are used only when nothing else exists.
+        declared_depth = sum(1 for o in merged if _is_declared(o))
+        first = next((o for o in merged if not _is_declared(o)), merged[0])
         quote = next(
             (q for q in (context.find_quote(o.text, o.end) for o in merged) if q), None
         )
@@ -301,6 +354,7 @@ def extract(
                 code=code, section=section, form=first.form,
                 verifiable=first.verifiable, raw=first.raw,
                 depth=len(merged), quote=quote, parenthetical=paren,
+                declared_depth=declared_depth,
             )
         )
     return out

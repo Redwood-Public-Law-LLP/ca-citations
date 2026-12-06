@@ -28,6 +28,11 @@ extract(opinion_text)                           # index rows, deduped on (code, 
   the text names, leaves out "former" sections, and records the first section
   of a range. It adds CCR and AG-opinion citations and the verbatim quotation
   or parenthetical that follows a cite.
+  With `include_declared=True` it also keeps a bare section whose code comes
+  from the document's own "further statutory references are to the X Code"
+  note. That is an inference (93% agreement with a careful reader on 258
+  opinions), so it is labeled: `declared_depth` counts those occurrences, and
+  a citation with no named occurrence has a form ending in `-declared`.
 
 Neither establishes that a provision exists, is current, or is good law.
 Verify against the official code text, and KeyCite before relying on any

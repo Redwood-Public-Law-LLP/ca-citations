@@ -11,7 +11,8 @@ Two layers:
   does not cover (CCR, AG opinions, "Sections X to Y, inclusive"), the verbatim
   quotation or parenthetical after a cite, and `extract.extract`, which
   deduplicates on (code, section) for a citation index and keeps only
-  citations whose code is named in the text.
+  citations whose code is named in the text (or, when the caller asks with
+  `include_declared`, named by the document's own default-code note, labeled).
 
 Consolidated 2026-11-07 from two copies that had drifted apart.
 """
