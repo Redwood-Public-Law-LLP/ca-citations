@@ -484,6 +484,88 @@ def test_a_declared_cite_something_else_could_own_is_declined(text: str) -> None
     assert _inferred(text) == set()
 
 
+# Real passages. A sample of 80 inferred rows from published California
+# opinions was read against the text (2026-12-06) and seven were wrong; each is here
+# with the opinion's own words and its own default-code note.
+_REAL_WRONG = [
+    # an abbreviation for another body of law sits against the anchor
+    ("usable marijuana must be returned immediately upon a determination that it "
+     "was medical marijuana. (ORS § 475.323, subd. (2); see State v. Kama (2002) "
+     "178 Or.App. 561 [39 P.3d 866].)\n\n1 All further statutory references are to "
+     "the Health and Safety Code, unless otherwise indicated."),
+    ("3 All further statutory references are to the Health and Safety Code except "
+     "as otherwise specified. 4 Appellants also point to LAMC section 3.28.100, "
+     "which states that \u201c[c]laims for the refund of taxes imposed pursuant to the "
+     "provisions of this chapter shall be governed\u201d by state law."),
+    # the close of a treatise's parenthetical sits against the anchor
+    ("2 All further statutory references will be to the Penal Code unless otherwise "
+     "indicated. (In re Clark (1993) 5 Cal.4th 750, 783-784, fn. 20 [21 Cal.Rptr.2d "
+     "509, 855 P.2d 729]; see also Appellate Defenders, Inc., California Criminal "
+     "Appellate Practice Manual (July 2007 rev.) §§ 8.2, 8.3 [appointed counsel "
+     "\u201care expected\u201d to investigate].)"),
+    # "section N of the <not a code>", then the bare number again
+    ("3 Subsequent undesignated statutory citations are to the Code of Civil "
+     "Procedure. As amended over the years, this forfeiture provision, titled "
+     "\u201cUnclaimed Benefits and Accumulations,\u201d is currently found in section "
+     "12.10 of the Plan (section 12.10). The section states in full what happens "
+     "to unclaimed benefits."),
+    ("All further statutory references are to the Elections Code unless otherwise "
+     "indicated. Georgia v. Ashcroft is inapposite in many ways. It interpreted "
+     "section 5 of the federal Voting Rights Act, not section 2. These sections "
+     "combat different evils and, accordingly, impose different duties. (Id. at "
+     "pp. 477\u2013478.) Section 5 deals with \u201cretrogression,\u201d id. at p. 477, "
+     "which is not a subject of the California Voting Rights Act."),
+    # a list of sections that names its code only at the end
+    ("All further statutory references are to the Welfare and Institutions Code "
+     "unless otherwise indicated. The statute reaches \u201ca felony violation of "
+     "paragraph (2) of subdivision (a) of Section 261, paragraph (1) of subdivision "
+     "(a) of Section 262, Section 264.1, subdivision (a) or (b) of Section 288, or "
+     "subdivision (a) of Section 289 of the Penal Code, or sodomy or oral copulation "
+     "in violation of Section 286 or 288a of the Penal Code.\u201d"),
+    # a regulation quoted at length, citing itself
+    ("2 All undesignated statutory references in this opinion are to the Public "
+     "Resources Code. 3 Which we reproduce now: \u201c(e) When the agency decides "
+     "whether to approve the project, the decision-making body shall consider the "
+     "previous EIR as revised by the supplemental EIR. A finding under Section 15091 "
+     "shall be made for each significant effect shown in the previous EIR as "
+     "revised.\u201d"),
+]
+
+
+@pytest.mark.parametrize("text", _REAL_WRONG)
+def test_real_passages_that_were_stored_wrongly_are_declined(text: str) -> None:
+    assert _inferred(text) == set()
+
+
+def test_the_new_guards_leave_an_opinions_own_bare_cites_alone() -> None:
+    # Real passages from the same sample that were read as supported.
+    text = (
+        "1 All further statutory references are to the Penal Code unless otherwise "
+        "noted. He pleaded guilty to voluntary manslaughter (§ 192; count I) for "
+        "Ouk\u2019s death. He also pleaded guilty to shooting at an occupied building "
+        "(§ 246; count II). However, section 1213 provides that a certified copy "
+        "must be furnished. Section 1118 governs a court trial. Once paternity is "
+        "established under the Uniform Parentage Act (UPA) (§ 7600 et seq.), the "
+        "question changes."
+    )
+    assert _inferred(text) == {
+        ("PEN", "192"), ("PEN", "246"), ("PEN", "1213"), ("PEN", "1118"), ("PEN", "7600"),
+    }
+
+
+def test_a_capitalized_section_inside_quoted_statutory_text_is_declined() -> None:
+    # The price of the guard: this one was a correct reading (the quoted statute
+    # is in the declared code), and it is now declined with the wrong ones.
+    text = (
+        "Unlabeled statutory citations are to the Welfare and Institutions Code. "
+        "The provision states: \u201cIf a child is placed into the temporary custody "
+        "of a county welfare department pursuant to Section 306 or county probation "
+        "department pursuant to Section 307, the county welfare department has a "
+        "duty to inquire.\u201d"
+    )
+    assert _inferred(text) == set()
+
+
 def test_the_document_naming_a_number_under_another_code_declines_it() -> None:
     far = " The parties then briefed the remaining issues over several months." * 5
     text = "Vehicle Code section 23152 was charged." + far + " (§ 23152.)" + _PEN

@@ -70,6 +70,29 @@ _FOREIGN_SOURCE_RE = re.compile(
 # kind of claim or motion. "commencing with Section 830" cites a chapter.
 _DECLARED_LEAD_IN_RE = re.compile(r"(?:\b(?:a|an)|commencing\s+with)\s+$", re.IGNORECASE)
 
+# A source named right against the anchor: an abbreviation ("ORS § 475.323",
+# "LAMC section 3.28.100") or the close of a title's parenthetical ("Practice
+# Manual (July 2007 rev.) §§ 8.2, 8.3").
+_DECLARED_ABUTS_SOURCE_RE = re.compile(r"(?:\b[A-Z]{2,}\.?|\))\s*$")
+
+# A capitalized "Section" in the middle of a sentence is how statutes and
+# regulations cite themselves, so it marks quoted text of some law: "A finding
+# under Section 15091 shall be made" is a regulation speaking, and the number
+# is its own. An opinion's own prose capitalizes the word only to open a
+# sentence, a parenthetical or a heading.
+_SECTION_WORD_RE = re.compile(r"Sections?\b")
+_SENTENCE_OPEN_RE = re.compile(r"(?:^|[.!?:;]|[.!?][\"\u201d\u2019)\]]|\(|\[|\n)\s*$")
+
+# A list of sections that ends by naming its code: "Section 262, Section 264.1,
+# subdivision (a) or (b) of Section 288, or subdivision (a) of Section 289 of
+# the Penal Code". Everything between the cite and the code name is list.
+_DECLARED_LIST_TAIL_RE = re.compile(
+    r"(?:[\s,;]|\(\w{1,4}\)|\d[\d.]*[a-z]?\b|§+"
+    r"|\b(?:sections?|subdivisions?|subds?\.|paragraphs?|pars?\.|or|and|of|to|through"
+    r"|inclusive)(?!\w))*"
+    r"\bof\s+the\s+[A-Z][A-Za-z&,\s]{2,45}?\bCode\b"
+)
+
 # A default-code note that the document quotes from somewhere else.
 _QUOTED_NOTE_RE = re.compile(
     r"[\"\u201c][^\"\u201d]{0,80}?(?:statutory|section|code)\s+(?:references|citations)"
@@ -78,12 +101,41 @@ _QUOTED_NOTE_RE = re.compile(
 )
 
 
+def _anchor_start(text: str, c: SpannedCitation) -> int:
+    """Where the "section"/"§" that introduces this cite begins. In a list
+    ("§§ 8.2, 8.3") the later items share the first one's anchor."""
+    last = None
+    for a in _CITING_ANCHOR_RE.finditer(text, max(0, c.span_start - 120), c.span_end):
+        if a.start() <= c.span_start:
+            last = a.start()
+    return c.span_start if last is None else last
+
+
+def _owned_elsewhere(text: str, cites: list[SpannedCitation]) -> set[str]:
+    """Section numbers the document ties, anywhere, to something the scanner
+    did not resolve: "section 12.10 of the Plan", "Section 5 of the Voting
+    Rights Act". A later bare "section 12.10" is that thing's too."""
+    return {
+        c.section_num for c in cites
+        if c.attribution == "document_default" and _DECLARED_OF_RE.match(text, c.span_end)
+    }
+
+
 def _declared_is_safe(text: str, c: SpannedCitation, cites: list[SpannedCitation],
-                      named_elsewhere: set[tuple[str, str]]) -> bool:
+                      named_elsewhere: set[tuple[str, str]],
+                      owned_elsewhere: set[str]) -> bool:
     """Whether a document-default cite may be kept in an index. See the guards
     above; any one of them declines."""
     start, end = c.reference_start, c.span_end
-    if _DECLARED_OF_RE.match(text, end):
+    if _DECLARED_OF_RE.match(text, end) or _DECLARED_LIST_TAIL_RE.match(text, end):
+        return False
+    if c.section_num in owned_elsewhere:
+        return False  # the document says "section N of the <something else>"
+    anchor = _anchor_start(text, c)
+    before = text[max(0, anchor - 40):anchor]
+    if _DECLARED_ABUTS_SOURCE_RE.search(before):
+        return False
+    if _SECTION_WORD_RE.match(text, anchor) and not _SENTENCE_OPEN_RE.search(before):
         return False
     if any(code != c.law_code and sec == c.section_num for code, sec in named_elsewhere):
         return False  # the document names this very number under another code
@@ -94,6 +146,11 @@ def _declared_is_safe(text: str, c: SpannedCitation, cites: list[SpannedCitation
     nearby = [o for o in cites if o.span_end > lo and o.span_start < start]
     if any(o.law_code != c.law_code for o in nearby):
         return False  # another code was cited just before: the bare cite may be its
+    if any(o.attribution == "document_default" and _DECLARED_OF_RE.match(text, o.span_end)
+           for o in nearby):
+        # "section 5 of the federal Voting Rights Act, not section 2": the
+        # second number belongs to whatever the first one does.
+        return False
     # An anchor just before that the scanner resolved to nothing (another
     # state's code, a local code) may own this one too.
     for a in _CITING_ANCHOR_RE.finditer(text, lo, start):
@@ -204,6 +261,7 @@ def _occurrences(
     named_elsewhere = {
         (c.law_code, c.section_num) for c in strict if c.attribution == "named"
     } if declared_ok else set()
+    owned_elsewhere = _owned_elsewhere(text, strict) if declared_ok else set()
     for c in strict:
         if c.former:
             former_spans.append((c.span_start, c.span_end))
@@ -216,7 +274,7 @@ def _occurrences(
         if c.attribution == "document_default":
             if (
                 declared_ok and c.law_code != "CONS"
-                and _declared_is_safe(text, c, strict, named_elsewhere)
+                and _declared_is_safe(text, c, strict, named_elsewhere, owned_elsewhere)
             ):
                 kept_spans.add((c.span_start, c.span_end))
                 form = "range-declared" if c.range_end else "section-declared"
