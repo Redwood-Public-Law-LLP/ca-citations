@@ -35,6 +35,73 @@ _SECTION_MARKER_RE = re.compile(
 )
 
 
+# --- guards on the one inferred kind (`include_declared`) ---------------------
+#
+# The scanner hands every bare anchor in a document with a default-code note to
+# that code. For a draft checker that is right: it shows its guess and a person
+# reads it. For an index it is not, because a bare "section 23153" right after
+# "Vehicle Code section 23152" is the Vehicle Code's, and "section 1983 of
+# title 42" is no California section at all. A declared cite is therefore kept
+# only when nothing nearby could own it instead. Each guard declines; none
+# re-attributes.
+
+# How far back "nearby" reaches: roughly the sentence and the one before it.
+_DECLARED_WINDOW = 200
+
+# An anchor that is followed by a number, i.e. one that cites something.
+_CITING_ANCHOR_RE = re.compile(r"(?:§{1,2}|\bsections?\b|\bsecs?\.)\s*\d", re.IGNORECASE)
+
+# "section 3 of the Act", "Section 1983 of title 42", "section 2 of Proposition
+# 47": the words say what the section belongs to, and the scanner did not
+# resolve them to a California code (it would have been a named cite if so).
+_DECLARED_OF_RE = re.compile(r"\s*(?:\([^)]{1,12}\)\s*)*,?\s*of\b", re.IGNORECASE)
+
+# Sources that are not a California code, named shortly before the anchor.
+_FOREIGN_SOURCE_RE = re.compile(
+    r"U\.\s?S\.\s?C\b|United\s+States\s+Code|C\.\s?F\.\s?R\b|Code\s+Regs\b"
+    r"|Restatement|Witkin|Revised\s+Statutes|\bStats?\.|\bRules?\s+of\s+Court"
+    r"|(?:Municipal|Administrative|County|City|Internal\s+Revenue|Model|Uniform)\b[\w\s]{0,30}?\bCode"
+    r"|\bConst\b|Constitution|\barticle\s+[IVXLC]+\b|\bart\.\s*[IVXLC]+\b"
+    r"|\bProposition\s+\d|\btit(?:le|\.)\s*\d|\bordinance\b|\bcharter\b",
+    re.IGNORECASE,
+)
+
+# "a section 1983 action", "an section ..." -- the section is a label for a
+# kind of claim or motion. "commencing with Section 830" cites a chapter.
+_DECLARED_LEAD_IN_RE = re.compile(r"(?:\b(?:a|an)|commencing\s+with)\s+$", re.IGNORECASE)
+
+# A default-code note that the document quotes from somewhere else.
+_QUOTED_NOTE_RE = re.compile(
+    r"[\"\u201c][^\"\u201d]{0,80}?(?:statutory|section|code)\s+(?:references|citations)"
+    r"\s+(?:in\s+this\s+opinion\s+)?(?:are|will\s+be|refer)\s+to\b",
+    re.IGNORECASE,
+)
+
+
+def _declared_is_safe(text: str, c: SpannedCitation, cites: list[SpannedCitation],
+                      named_elsewhere: set[tuple[str, str]]) -> bool:
+    """Whether a document-default cite may be kept in an index. See the guards
+    above; any one of them declines."""
+    start, end = c.reference_start, c.span_end
+    if _DECLARED_OF_RE.match(text, end):
+        return False
+    if any(code != c.law_code and sec == c.section_num for code, sec in named_elsewhere):
+        return False  # the document names this very number under another code
+    lo = max(0, start - _DECLARED_WINDOW)
+    window = text[lo:start]
+    if _DECLARED_LEAD_IN_RE.search(window) or _FOREIGN_SOURCE_RE.search(window):
+        return False
+    nearby = [o for o in cites if o.span_end > lo and o.span_start < start]
+    if any(o.law_code != c.law_code for o in nearby):
+        return False  # another code was cited just before: the bare cite may be its
+    # An anchor just before that the scanner resolved to nothing (another
+    # state's code, a local code) may own this one too.
+    for a in _CITING_ANCHOR_RE.finditer(text, lo, start):
+        if not any(o.span_start <= a.start() < o.span_end for o in cites):
+            return False
+    return True
+
+
 @dataclass(frozen=True)
 class _Occurrence:
     """One appearance of one citation in one text field."""
@@ -133,6 +200,10 @@ def _occurrences(
     former_spans: list[tuple[int, int]] = []
     strict = scan(text)
     strict_first = first_raws(strict)
+    declared_ok = include_declared and not _QUOTED_NOTE_RE.search(text)
+    named_elsewhere = {
+        (c.law_code, c.section_num) for c in strict if c.attribution == "named"
+    } if declared_ok else set()
     for c in strict:
         if c.former:
             former_spans.append((c.span_start, c.span_end))
@@ -143,7 +214,10 @@ def _occurrences(
         # inferred kind a caller may ask for is the document's own note, kept
         # apart by its form. "Id." and carry-forward are never kept.
         if c.attribution == "document_default":
-            if include_declared and c.law_code != "CONS":
+            if (
+                declared_ok and c.law_code != "CONS"
+                and _declared_is_safe(text, c, strict, named_elsewhere)
+            ):
                 kept_spans.add((c.span_start, c.span_end))
                 form = "range-declared" if c.range_end else "section-declared"
                 add(c.law_code, c.section_num, form, True, c.raw, c.span_start, c.span_end)
@@ -315,9 +389,25 @@ def extract(
     time (`models.Attribution`). The other inferred kinds, "Id." and the code
     most recently mentioned, agreed about half the time and are never kept.
     "Former" sections and the Constitution are left out as before.
+
+    A declared cite is kept only when nothing nearby could own it instead. It
+    is declined, never re-attributed, when: the words after it say what it
+    belongs to ("section 3 of the Act", "section 1983 of title 42"); another
+    code, the Constitution, or a source that is not a California code was
+    cited shortly before it; the document names the same number under another
+    code; it is a label ("a section 1983 action") or a chapter's first section
+    ("commencing with Section 830"); or the document quotes a default-code
+    note from somewhere else. These cost recall on purpose.
+
+    Not to be combined with `default_code`: that raises `ValueError`.
     """
     if (default_code is None) != (default_range is None):
         raise ValueError("default_code and default_range must be given together")
+    if include_declared and default_code is not None:
+        # Two defaults for the same bare words: the caller's corpus default and
+        # the document's own note. Nothing says which should win, and running
+        # both stored one cite under two codes.
+        raise ValueError("include_declared cannot be combined with default_code")
 
     per_key: dict[tuple[str, str], list[_Occurrence]] = {}
     for field_no, text in enumerate(texts):

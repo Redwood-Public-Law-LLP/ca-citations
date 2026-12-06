@@ -32,7 +32,9 @@ extract(opinion_text)                           # index rows, deduped on (code, 
   from the document's own "further statutory references are to the X Code"
   note. That is an inference (93% agreement with a careful reader on 258
   opinions), so it is labeled: `declared_depth` counts those occurrences, and
-  a citation with no named occurrence has a form ending in `-declared`.
+  a citation with no named occurrence has a form ending in `-declared`. A bare
+  cite is declined when something nearby could own it instead: another code or
+  source cited just before it, or words after it such as "of title 42".
 
 Neither establishes that a provision exists, is current, or is good law.
 Verify against the official code text, and KeyCite before relying on any
