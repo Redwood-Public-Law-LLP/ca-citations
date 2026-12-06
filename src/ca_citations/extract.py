@@ -60,7 +60,8 @@ _DECLARED_OF_RE = re.compile(r"\s*(?:\([^)]{1,12}\)\s*)*,?\s*of\b", re.IGNORECAS
 _FOREIGN_SOURCE_RE = re.compile(
     r"U\.\s?S\.\s?C\b|United\s+States\s+Code|C\.\s?F\.\s?R\b|Code\s+Regs\b"
     r"|Restatement|Witkin|Revised\s+Statutes|\bStats?\.|\bRules?\s+of\s+Court"
-    r"|(?:Municipal|Administrative|County|City|Internal\s+Revenue|Model|Uniform)\b[\w\s]{0,30}?\bCode"
+    r"|(?:Municipal|Administrative|County|City|Zoning|Internal\s+Revenue|Model|Uniform)"
+    r"\b[\w\s'’]{0,30}?\bCode|Penal\s+Law"
     r"|\bConst\b|Constitution|\barticle\s+[IVXLC]+\b|\bart\.\s*[IVXLC]+\b"
     r"|\bProposition\s+\d|\btit(?:le|\.)\s*\d|\bordinance\b|\bcharter\b",
     re.IGNORECASE,
@@ -70,28 +71,60 @@ _FOREIGN_SOURCE_RE = re.compile(
 # kind of claim or motion. "commencing with Section 830" cites a chapter.
 _DECLARED_LEAD_IN_RE = re.compile(r"(?:\b(?:a|an)|commencing\s+with)\s+$", re.IGNORECASE)
 
-# A source named right against the anchor: an abbreviation ("ORS § 475.323",
-# "LAMC section 3.28.100") or the close of a title's parenthetical ("Practice
-# Manual (July 2007 rev.) §§ 8.2, 8.3").
-_DECLARED_ABUTS_SOURCE_RE = re.compile(r"(?:\b[A-Z]{2,}\.?|\))\s*$")
+# --- what sits right against the anchor ---
+#
+# An abbreviation for another body of law ("ORS § 475.323", "LAMC, § 41.18",
+# "LAMC section 3.28.100"), or the close of a title's parenthetical ("Practice
+# Manual (July 2007 rev.) §§ 8.2, 8.3"). A roman numeral is a heading number.
+_ABUTS_ABBREV_RE = re.compile(r"(?:\b([A-Z]{2,})\.?,?|\))\s*$")
+_ROMAN_RE = re.compile(r"[IVXLC]+")
+
+# A capitalized title ("N.Y. Penal Law § 70.02", "Guidelines section 15091"),
+# unless that word opens the sentence ("Under section 654") or is a possessive
+# ("Smith's section 995 motion").
+_ABUTS_TITLE_RE = re.compile(r"(?P<lead>.*?)\b[A-Z][A-Za-z&.]*\s+$", re.DOTALL)
+
+# A private instrument or a local code: "The lease, at section 12", "the
+# policy's section 5", "the city's zoning code section 17.24".
+_ABUTS_INSTRUMENT_RE = re.compile(
+    r"\b(?:agreement|lease|contract|policy|bylaws?|cc&r['’]?s?|plan|manual|handbook"
+    r"|ordinance|charter|guidelines?|code)(?:['’]s)?\s*,?\s+"
+    r"(?:(?:provides|states|says)\s+)?(?:(?:at|in)\s+)?$",
+    re.IGNORECASE,
+)
 
 # A capitalized "Section" in the middle of a sentence is how statutes and
 # regulations cite themselves, so it marks quoted text of some law: "A finding
 # under Section 15091 shall be made" is a regulation speaking, and the number
-# is its own. An opinion's own prose capitalizes the word only to open a
-# sentence, a parenthetical or a heading.
+# is its own. An opinion's own prose capitalizes the word to open a sentence,
+# a parenthetical or a heading.
 _SECTION_WORD_RE = re.compile(r"Sections?\b")
-_SENTENCE_OPEN_RE = re.compile(r"(?:^|[.!?:;]|[.!?][\"\u201d\u2019)\]]|\(|\[|\n)\s*$")
-
-# A list of sections that ends by naming its code: "Section 262, Section 264.1,
-# subdivision (a) or (b) of Section 288, or subdivision (a) of Section 289 of
-# the Penal Code". Everything between the cite and the code name is list.
-_DECLARED_LIST_TAIL_RE = re.compile(
-    r"(?:[\s,;]|\(\w{1,4}\)|\d[\d.]*[a-z]?\b|§+"
-    r"|\b(?:sections?|subdivisions?|subds?\.|paragraphs?|pars?\.|or|and|of|to|through"
-    r"|inclusive)(?!\w))*"
-    r"\bof\s+the\s+[A-Z][A-Za-z&,\s]{2,45}?\bCode\b"
+_SENTENCE_OPEN_RE = re.compile(
+    r"(?:^|[.!?:;]|[.!?][\"”’)\]]|\(|\[|\n|[—–])\s*$"
+    r"|\((?:See(?:\s+also)?|Cf\.|Accord|E\.g\.,)\s+$"          # "(See Section 654;"
+    r"|(?:^|[.!?][\"”’)\]]?\s+)[A-Z][a-z]+,\s+$"    # "Thus, Section 654"
+    r"|\b(?:Under|Of|In|By|To|With|And|From)\s+$"              # a title-case heading
 )
+
+# A list of sections that says only at its end what it belongs to: "Section
+# 262, Section 264.1, subdivision (a) or (b) of Section 288, or subdivision (a)
+# of Section 289 of the Penal Code"; "sections 1981 and 1983 of title 42";
+# "sections 300 and 361 under the Welfare and Institutions Code". Each list
+# item is one token that cannot be split, so a long run cannot be re-read in
+# many ways. "of this code" is the declared code speaking of itself.
+_DECLARED_LIST_TAIL_RE = re.compile(
+    r"(?i:[\s,;]|\(\w{1,4}\)|\d+(?:\.\d+)*[a-z]?\b|§"
+    r"|\b(?:sections?|subdivisions?|paragraphs?|or|and|to|through|inclusive|both)\b"
+    r"|\bsubds?\.|\bpars?\.|\bof\s+(?=sections?\b|§))*"
+    r"(?:(?i:of)\b(?!\s+this\s+code\b)"
+    r"|(?:in|under)\s+the\s+[A-Z][A-Za-z&,\s]{2,45}?\bCode\b)"
+)
+_LIST_TAIL_REACH = 300
+_OF_THIS_CODE_RE = re.compile(r"[\s\S]{0,20}?\bof\s+this\s+code\b", re.IGNORECASE)
+
+# "section 5 of the federal Voting Rights Act, not section 2": a bare cite
+# joined to one that is tied to something else belongs with it.
+_JOINED_RE = re.compile(r"\b(?:not|and|or|nor|than)\s+$", re.IGNORECASE)
 
 # A default-code note that the document quotes from somewhere else.
 _QUOTED_NOTE_RE = re.compile(
@@ -111,14 +144,41 @@ def _anchor_start(text: str, c: SpannedCitation) -> int:
     return c.span_start if last is None else last
 
 
+def _tied_elsewhere(text: str, c: SpannedCitation) -> bool:
+    """Whether the words after a bare cite say it belongs to something the
+    scanner did not resolve: "of the Plan", "of title 42". Not "of this code"."""
+    return bool(_DECLARED_OF_RE.match(text, c.span_end)) and not _OF_THIS_CODE_RE.match(
+        text, c.span_end)
+
+
 def _owned_elsewhere(text: str, cites: list[SpannedCitation]) -> set[str]:
     """Section numbers the document ties, anywhere, to something the scanner
     did not resolve: "section 12.10 of the Plan", "Section 5 of the Voting
     Rights Act". A later bare "section 12.10" is that thing's too."""
     return {
         c.section_num for c in cites
-        if c.attribution == "document_default" and _DECLARED_OF_RE.match(text, c.span_end)
+        if c.attribution == "document_default" and _tied_elsewhere(text, c)
     }
+
+
+def _abuts_another_source(text: str, anchor: int) -> bool:
+    """Whether what sits right against the anchor names something else."""
+    before = text[max(0, anchor - 60):anchor]
+    if _SECTION_WORD_RE.match(text, anchor):
+        # Capitalized: fine only where an opinion's own prose would capitalize.
+        return not _SENTENCE_OPEN_RE.search(before)
+    m = _ABUTS_ABBREV_RE.search(before)
+    if m and not (m.group(1) and _ROMAN_RE.fullmatch(m.group(1))):
+        return True
+    if _ABUTS_INSTRUMENT_RE.search(before):
+        return True
+    t = _ABUTS_TITLE_RE.fullmatch(before)
+    if t and not before.rstrip().endswith(("'s", "’s")):
+        lead = t.group("lead")
+        if lead.strip() and not re.search(r"(?:[.!?:;][\"”’)\]]?|[(\[\"“\n])\s*$",
+                                          lead):
+            return True
+    return False
 
 
 def _declared_is_safe(text: str, c: SpannedCitation, cites: list[SpannedCitation],
@@ -127,15 +187,14 @@ def _declared_is_safe(text: str, c: SpannedCitation, cites: list[SpannedCitation
     """Whether a document-default cite may be kept in an index. See the guards
     above; any one of them declines."""
     start, end = c.reference_start, c.span_end
-    if _DECLARED_OF_RE.match(text, end) or _DECLARED_LIST_TAIL_RE.match(text, end):
+    if _DECLARED_OF_RE.match(text, end):
+        return False
+    if _DECLARED_LIST_TAIL_RE.match(text[end:end + _LIST_TAIL_REACH]):
         return False
     if c.section_num in owned_elsewhere:
         return False  # the document says "section N of the <something else>"
     anchor = _anchor_start(text, c)
-    before = text[max(0, anchor - 40):anchor]
-    if _DECLARED_ABUTS_SOURCE_RE.search(before):
-        return False
-    if _SECTION_WORD_RE.match(text, anchor) and not _SENTENCE_OPEN_RE.search(before):
+    if _abuts_another_source(text, anchor):
         return False
     if any(code != c.law_code and sec == c.section_num for code, sec in named_elsewhere):
         return False  # the document names this very number under another code
@@ -146,10 +205,11 @@ def _declared_is_safe(text: str, c: SpannedCitation, cites: list[SpannedCitation
     nearby = [o for o in cites if o.span_end > lo and o.span_start < start]
     if any(o.law_code != c.law_code for o in nearby):
         return False  # another code was cited just before: the bare cite may be its
-    if any(o.attribution == "document_default" and _DECLARED_OF_RE.match(text, o.span_end)
-           for o in nearby):
-        # "section 5 of the federal Voting Rights Act, not section 2": the
-        # second number belongs to whatever the first one does.
+    if _JOINED_RE.search(text[lo:anchor]) and any(
+        o.attribution == "document_default" and _tied_elsewhere(text, o)
+        and not re.search(r"[.!?]\s+[A-Z(]", text[o.span_end:anchor])
+        for o in nearby
+    ):
         return False
     # An anchor just before that the scanner resolved to nothing (another
     # state's code, a local code) may own this one too.

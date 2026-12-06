@@ -35,12 +35,17 @@ extract(opinion_text)                           # index rows, deduped on (code, 
   a citation with no named occurrence has a form ending in `-declared`. A bare
   cite is declined when something nearby could own it instead: another code or
   source cited just before it, or words after it such as "of title 42". It is
-  also declined when an abbreviation or a treatise title sits against it
-  ("ORS § 475.323"), when the document elsewhere ties the number to something
-  else ("section 12.10 of the Plan"), when a list it sits in names another
-  code at its end, and when "Section" is capitalized mid-sentence, which marks
-  quoted statutory text. In a hand-read sample of 80 kept rows, 7 were wrong
-  before these last guards; they cost 2 of the 73 correct ones.
+  also declined when an abbreviation, a title, a private instrument or a local
+  code sits against it ("ORS § 475.323", "the lease, at section 12"), when
+  the document elsewhere ties the number to something else ("section 12.10 of
+  the Plan"), when a list it sits in says at its end what it belongs to
+  ("sections 1981 and 1983 of title 42"), and when "Section" is capitalized
+  mid-sentence, which marks quoted statutory text. In a sample of 80 kept rows
+  read against the opinions, 7 were wrong before these guards. The guards were
+  written from that sample, so its precision after them is not yet measured.
+  Known gaps: a federal statute cited bare ("the federal statute, section
+  922(g)"), a lowercase "section" inside a quoted regulation, and another
+  code's cite more than about 200 characters back.
 
 Neither establishes that a provision exists, is current, or is good law.
 Verify against the official code text, and KeyCite before relying on any

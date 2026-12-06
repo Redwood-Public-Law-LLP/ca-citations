@@ -566,6 +566,79 @@ def test_a_capitalized_section_inside_quoted_statutory_text_is_declined() -> Non
     assert _inferred(text) == set()
 
 
+# From an independent review of the guards above (2026-12-06). These sentences
+# are constructed in the shapes opinions use; they are not quotations.
+@pytest.mark.parametrize(
+    "text",
+    [
+        # a list that says at its end what it belongs to
+        "See sections 1981 and 1983 of title 42." + _PEN,
+        "Sections 2 and 3 of Senate Bill 1437 changed the law." + _PEN,
+        "The measure, in sections 2, 3, and 4 of Senate Bill No. 1437, changed it." + _PEN,
+        "He cited section 300 and section 361, both of the Welfare and Institutions "
+        "Code." + _PEN,
+        "He cited sections 300 and 361 under the Welfare and Institutions Code." + _PEN,
+        "It covers Section 261, Section 262, Section 264.1, Section 286, Section 288, "
+        "and Section 289.5 of the Penal Code." + _note("Welfare and Institutions Code"),
+        # an abbreviation, with or without the comma
+        "(LAMC, § 41.18, subd. (d).)" + _PEN,
+        "Compare ORS, section 475.323." + _PEN,
+        # a title against the anchor
+        "See N.Y. Penal Law § 70.02 for the rule." + _PEN,
+        "The Guidelines section 15091 requires findings." + _PEN,
+        # a private instrument or a local code
+        "The city\u2019s zoning code section 17.24 bars the use." + _PEN,
+        "The Agreement provides in section 12 that disputes are arbitrated." + _PEN,
+        "The lease, at section 12, requires notice." + _PEN,
+        "The CC&R\u2019s section 7.1 forbids it." + _PEN,
+        "The policy\u2019s section 5 excludes it." + _PEN,
+        "The Plan, in section 12.10, says so." + _PEN,
+    ],
+)
+def test_more_cites_something_else_owns_are_declined(text: str) -> None:
+    assert _inferred(text) == set()
+
+
+@pytest.mark.parametrize(
+    ("text", "section"),
+    [
+        # "Section" opens a sentence after a citation's closing parenthesis
+        ("(People v. Jones (2012) 54 Cal.4th 350, 358.) Section 654 does not bar it.", "654"),
+        ("(Id. at p. 5.) Section 654 does not bar it.", "654"),
+        ("(See Section 654; People v. Jones, supra, 54 Cal.4th at p. 358.)", "654"),
+        ("The court ruled. Thus, Section 654 bars the term.", "654"),
+        ("The statute\u2014Section 654\u2014bars it.", "654"),
+        # headings
+        ("A. The Trial Court Erred Under Section 654\nDefendant contends otherwise.", "654"),
+        ("II. Section 1170.95 Petition\nDefendant filed it.", "1170.95"),
+        # an acronym that only ends the sentence before
+        ("The motion was filed by the DA. Section 1385 permits dismissal.", "1385"),
+        # "of this code" is the declared code speaking of itself
+        ("It applies \u201cas provided in subdivision (h) of section 1170 of this "
+         "code.\u201d Under section 1170, subdivision (h), he served the term.", "1170"),
+        # a bill's own section number does not taint the code section it amends
+        ("Section 4 of Senate Bill No. 1437 amended section 188 to require malice.", "188"),
+        ("The court denied the motion. Under section 654, the term is stayed.", "654"),
+        ("The court denied Smith\u2019s section 995 motion.", "995"),
+        ("He was convicted of robbery (count 2; § 211) and burglary.", "211"),
+    ],
+)
+def test_ordinary_bare_cites_survive_the_guards(text: str, section: str) -> None:
+    assert ("PEN", section) in _inferred(_PEN.strip() + " " + text)
+
+
+@pytest.mark.parametrize(
+    "noise",
+    ["1." * 40 + "x.", "§" * 60 + " x", " " * 400 + "x", "(a) " * 80 + "x"],
+)
+def test_a_long_run_after_a_declared_cite_is_read_once(noise: str) -> None:
+    import time
+
+    start = time.perf_counter()
+    extract(_PEN.strip() + " See section 211 " + noise, include_declared=True)
+    assert time.perf_counter() - start < 0.5
+
+
 def test_the_document_naming_a_number_under_another_code_declines_it() -> None:
     far = " The parties then briefed the remaining issues over several months." * 5
     text = "Vehicle Code section 23152 was charged." + far + " (§ 23152.)" + _PEN
