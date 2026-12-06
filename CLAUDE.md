@@ -15,7 +15,8 @@ change to a published contract.
    `include_declared=True` also keeps a bare section whose code comes from the
    document's own "further statutory references are to the X Code" note,
    counted in `declared_depth` and, when nothing names the code, given a form
-   ending in `-declared`. "Id." and carry-forward are never kept.
+   ending in `-declared`. A bare cite that something nearby could own instead
+   is declined, never re-attributed. "Id." and carry-forward are never kept.
 3. **A range cites its first section** (decided 2026-11-07): one citation with
    `range_end` set, never the endpoint as its own cite.
 4. **"Former" is never the current section.** `scan` sets `former=True`;

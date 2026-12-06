@@ -331,22 +331,34 @@ def test_document_default_note_is_not_indexed() -> None:
 # --- the document's own default note, when the caller asks for it -------------
 #
 # Off by default (the test above). With include_declared, a bare section under
-# "All further statutory references are to the X Code" is kept and labeled.
-# The texts follow the shapes in test_scanner.py; the sentences are invented.
+# "All further statutory references are to the X Code" is kept and labeled,
+# unless something nearby could own it instead. The texts follow the shapes in
+# test_scanner.py; the sentences are invented, not taken from opinions.
 
 _GOV_NOTE = (
-    "Claims must be presented first. (§ 911.2, subd. (a).) Code of Civil "
-    "Procedure section 473 does not help. (§ 945.4.) Government Code section "
-    "911.2 sets the time. (§ 911.2.)\n\n"
+    "Claims must be presented first. (§ 911.2, subd. (a).) The claim was late. "
+    "(§ 945.4.) Government Code section 911.2 sets the time. (§ 911.2.) "
+    "A different rule governs relief from default, and the trial court applied it "
+    "after a full hearing at which both sides appeared and argued the question at "
+    "length before the matter was submitted. Code of Civil Procedure section 473 "
+    "does not help.\n\n"
     "1 All further statutory references are to the Government Code unless "
     "otherwise indicated."
 )
+_PEN = " All further statutory references are to the Penal Code."
 
 
 def _declared(text: str) -> dict[tuple[str, str], tuple[str, int, int]]:
     return {
         (c.code, c.section): (c.form, c.depth, c.declared_depth)
         for c in extract(text, include_declared=True)
+    }
+
+
+def _inferred(text: str) -> set[tuple[str, str]]:
+    return {
+        (c.code, c.section)
+        for c in extract(text, include_declared=True) if c.declared_depth
     }
 
 
@@ -375,6 +387,29 @@ def test_declared_default_changes_nothing_unless_asked_for() -> None:
     }
 
 
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("Defendant was convicted of robbery. (§ 211.) He appealed." + _PEN,
+         {("PEN", "211")}),
+        ("The court reduced it under section 17, subdivision (b)." + _PEN,
+         {("PEN", "17")}),
+        ("Under subdivision (a) of section 1170, the term is fixed." + _PEN,
+         {("PEN", "1170")}),
+        ("Sections 187 and 189 define the offense." + _PEN,
+         {("PEN", "187"), ("PEN", "189")}),
+        # The same code named just before does not put a bare cite in doubt.
+        ("Penal Code section 459 was charged. The jury convicted. (§ 459.) "
+         "See also section 460." + _PEN,
+         {("PEN", "459"), ("PEN", "460")}),
+    ],
+)
+def test_declared_cites_with_nothing_else_nearby_are_kept(
+    text: str, expected: set[tuple[str, str]]
+) -> None:
+    assert _inferred(text) == expected
+
+
 def test_declared_default_never_keeps_id_or_carried_codes() -> None:
     text = (
         "The Government Code governs here. Section 54953 requires notice. "
@@ -400,22 +435,66 @@ def test_declared_default_to_a_local_code_gives_nothing() -> None:
     assert _declared(text) == {}
 
 
-def test_another_states_code_is_not_handed_to_the_declared_default() -> None:
-    text = (
+# A bare cite is declined, never re-attributed, when something nearby could own
+# it. Every one of these gave a wrong row before the guards (review of
+# 2026-12-06): a section stored under the note's code that the text cites to
+# another code, to another sovereign's law, or to no statute at all.
+def _note(code: str) -> str:
+    return f" All further statutory references are to the {code}."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # another California code cited just before
+        "Vehicle Code section 23152 and section 23153 were charged." + _PEN,
+        "Welfare and Institutions Code sections 300, 361 and 366.26. "
+        "Section 366.26 hearing." + _PEN,
+        "Welf. & Inst. Code, § 300. Section 300, subdivision (b)." + _note("Family Code"),
+        "Civil Code section 47 and section 48a." + _note("Code of Civil Procedure"),
+        "(Bus. & Prof. Code, §§ 17200, 17500.) Sections 17203 and 17204."
+        + _note("Civil Code"),
+        # the Constitution
+        "(Cal. Const., art. I, § 13.) Section 13 also." + _PEN,
+        "Article XIII D, section 6 governs. Section 6, subdivision (b)."
+        + _note("Government Code"),
+        # the words after it say what it belongs to
+        "Section 1983 of title 42 of the United States Code." + _PEN,
+        "See section 2254 of title 28." + _PEN,
+        "Section 1 of the bill amended it. Section 2 of Proposition 47 says so." + _PEN,
+        "See section 3 of the Act; Section 5 of the Voting Rights Act; section 8 "
+        "of the lease." + _PEN,
+        # a label, not a cite
+        "He brought a section 1983 action." + _PEN,
+        # a source that is not a California code
+        "Restatement Second of Torts, section 402A. See 6 Witkin, section 12." + _PEN,
+        "Nevada Revised Statutes section 200.030 differs." + _PEN,
+        "Texas Penal Code section 19.02 differs. section 19.03 too." + _PEN,
         "All further statutory references are to the Penal Code. "
-        "Texas Penal Code section 19.02 differs. Section 187 applies."
-    )
-    assert _declared(text) == {("PEN", "187"): ("section-declared", 1, 1)}
+        "Texas Penal Code section 19.02 differs. Section 187 applies.",
+        "Los Angeles Municipal Code section 12.22 and section 12.24." + _PEN,
+        # a chapter's first section
+        "Chapter 2 (commencing with Section 830) of Title 3." + _PEN,
+        # a note quoted from another opinion governs nothing here
+        'The court said: "All further statutory references are to the Evidence '
+        'Code." Penal Code section 187. Section 189.',
+    ],
+)
+def test_a_declared_cite_something_else_could_own_is_declined(text: str) -> None:
+    assert _inferred(text) == set()
 
 
-def test_declared_plural_list_keeps_each_section() -> None:
-    text = (
-        "Sections 187 and 189 define the offense.\n\n1 All further statutory "
-        "references are to the Penal Code."
-    )
-    got = _declared(text)
-    assert got[("PEN", "187")] == ("section-declared", 1, 1)
-    assert got[("PEN", "189")] == ("section-declared", 1, 1)
+def test_the_document_naming_a_number_under_another_code_declines_it() -> None:
+    far = " The parties then briefed the remaining issues over several months." * 5
+    text = "Vehicle Code section 23152 was charged." + far + " (§ 23152.)" + _PEN
+    assert _inferred(text) == set()
+    assert ("VEH", "23152") in codes(text)
+
+
+def test_declared_cannot_be_combined_with_a_corpus_default() -> None:
+    with pytest.raises(ValueError, match="include_declared"):
+        extract("Section 82044.", default_code="GOV", default_range=(81000, 91015),
+                include_declared=True)
 
 
 @pytest.mark.parametrize(
