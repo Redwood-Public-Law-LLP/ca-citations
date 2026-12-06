@@ -34,7 +34,13 @@ extract(opinion_text)                           # index rows, deduped on (code, 
   opinions), so it is labeled: `declared_depth` counts those occurrences, and
   a citation with no named occurrence has a form ending in `-declared`. A bare
   cite is declined when something nearby could own it instead: another code or
-  source cited just before it, or words after it such as "of title 42".
+  source cited just before it, or words after it such as "of title 42". It is
+  also declined when an abbreviation or a treatise title sits against it
+  ("ORS § 475.323"), when the document elsewhere ties the number to something
+  else ("section 12.10 of the Plan"), when a list it sits in names another
+  code at its end, and when "Section" is capitalized mid-sentence, which marks
+  quoted statutory text. In a hand-read sample of 80 kept rows, 7 were wrong
+  before these last guards; they cost 2 of the 73 correct ones.
 
 Neither establishes that a provision exists, is current, or is good law.
 Verify against the official code text, and KeyCite before relying on any
