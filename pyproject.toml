@@ -1,7 +1,7 @@
 [project]
 name = "ca-citations"
 version = "0.1.0"
-description = "Find and parse California statute, Constitution, CCR, and AG-opinion citations in prose"
+description = "Find and parse California statute, Constitution, CCR, AG-opinion, and case citations in prose"
 authors = [{name = "Redwood Public Law, LLP"}]
 readme = "README.md"
 requires-python = ">=3.11"
