@@ -1,8 +1,8 @@
 # ca-citations
 
 Finds and parses California legal citations in prose: code sections, the
-California Constitution, the California Code of Regulations, and Attorney
-General opinions. Pure Python; pydantic is the only dependency. No database,
+California Constitution, the California Code of Regulations, Attorney
+General opinions, and California case reporters. Pure Python; pydantic is the only dependency. No database,
 no network.
 
 Written for California public-agency law practice, where citations follow the
@@ -46,6 +46,22 @@ extract(opinion_text)                           # index rows, deduped on (code, 
   Known gaps: a federal statute cited bare ("the federal statute, section
   922(g)"), a lowercase "section" inside a quoted regulation, and another
   code's cite more than about 200 characters back.
+
+- **`case_cites`** finds full reporter citations to California opinions and
+  gives each in California Style Manual form: the Official Reports (Cal.
+  through Cal.5th; Cal.App. through Cal.App.5th; the appellate division
+  supplements), California Reporter (Cal.Rptr. through Cal.Rptr.3d), and
+  Pacific Reporter (P. through P.3d). Spacing is not significant ("117 Cal.
+  App. 5th 388" reads as "117 Cal.App.5th 388"), and a pinpoint is kept apart.
+  Only full citations are found, never a short form, "supra," or "Id." It is
+  separate from `extract`, whose output it does not change.
+
+  ```python
+  from ca_citations import case_cites
+
+  [c.cite for c in case_cites("which appears at 117 Cal.App.5th 388, 340 Cal.Rptr.3d 306.")]
+  # ['117 Cal.App.5th 388', '340 Cal.Rptr.3d 306']
+  ```
 
 Neither establishes that a provision exists, is current, or is good law.
 Verify against the official code text, and KeyCite before relying on any
