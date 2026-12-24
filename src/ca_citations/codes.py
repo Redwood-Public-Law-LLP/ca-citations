@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 Confidence = Literal["high", "medium", "low"]
+ShorthandKind = Literal["acronym", "short name"]
 
 # Canonical mapping. Keys are normalized (lowercased, ascii-only, single-spaced,
 # no punctuation). Values are the law_code abbreviation used in
@@ -50,6 +51,7 @@ _CANONICAL: dict[str, CodeEntry] = {
     "bus and prof code": CodeEntry("BPC", "Business and Professions Code", "high"),
     "bus prof code": CodeEntry("BPC", "Business and Professions Code", "high"),
     "bpc": CodeEntry("BPC", "Business and Professions Code", "high"),
+    "b and p code": CodeEntry("BPC", "Business and Professions Code", "high"),
     # California Constitution. Normalizes to "const" / "constitution" since
     # "cal"/"california" are noise words. Unlike a code, a CONS citation also
     # needs an article (parsed separately); this entry resolves the code name
@@ -71,6 +73,7 @@ _CANONICAL: dict[str, CodeEntry] = {
     "commercial code": CodeEntry("COM", "Commercial Code", "high"),
     "com code": CodeEntry("COM", "Commercial Code", "high"),
     "com": CodeEntry("COM", "Commercial Code", "high"),
+    "u com code": CodeEntry("COM", "Commercial Code", "high"),  # CSM "Cal. U. Com. Code"
     # Corporations Code
     "corporations code": CodeEntry("CORP", "Corporations Code", "high"),
     "corp code": CodeEntry("CORP", "Corporations Code", "high"),
@@ -107,6 +110,7 @@ _CANONICAL: dict[str, CodeEntry] = {
     "fac": CodeEntry("FAC", "Food and Agricultural Code", "high"),
     "food and agr code": CodeEntry("FAC", "Food and Agricultural Code", "high"),  # CSM
     "food and agriculture code": CodeEntry("FAC", "Food and Agricultural Code", "high"),
+    "food and ag code": CodeEntry("FAC", "Food and Agricultural Code", "high"),
     # Government Code
     "government code": CodeEntry("GOV", "Government Code", "high"),
     "govt code": CodeEntry("GOV", "Government Code", "high"),
@@ -121,6 +125,7 @@ _CANONICAL: dict[str, CodeEntry] = {
     "health safety code": CodeEntry("HSC", "Health and Safety Code", "high"),
     "hsc": CodeEntry("HSC", "Health and Safety Code", "high"),
     "health and saf code": CodeEntry("HSC", "Health and Safety Code", "high"),  # CSM
+    "h and s code": CodeEntry("HSC", "Health and Safety Code", "high"),
     # Insurance Code
     "insurance code": CodeEntry("INS", "Insurance Code", "high"),
     "ins code": CodeEntry("INS", "Insurance Code", "high"),
@@ -164,10 +169,12 @@ _CANONICAL: dict[str, CodeEntry] = {
     "rev tax code": CodeEntry("RTC", "Revenue and Taxation Code", "high"),
     "rev and tax code": CodeEntry("RTC", "Revenue and Taxation Code", "high"),
     "rtc": CodeEntry("RTC", "Revenue and Taxation Code", "high"),
+    "r and t code": CodeEntry("RTC", "Revenue and Taxation Code", "high"),
     # Streets and Highways Code
     "streets and highways code": CodeEntry("SHC", "Streets and Highways Code", "high"),
     "sts hwy code": CodeEntry("SHC", "Streets and Highways Code", "high"),
     "shc": CodeEntry("SHC", "Streets and Highways Code", "high"),
+    "s and h code": CodeEntry("SHC", "Streets and Highways Code", "high"),
     "sts and hy code": CodeEntry("SHC", "Streets and Highways Code", "high"),  # CSM
     "sts and high code": CodeEntry("SHC", "Streets and Highways Code", "high"),  # Bluebook
     # Unemployment Insurance Code
@@ -189,6 +196,43 @@ _CANONICAL: dict[str, CodeEntry] = {
     ),
     "welf inst code": CodeEntry("WIC", "Welfare and Institutions Code", "high"),
     "wic": CodeEntry("WIC", "Welfare and Institutions Code", "high"),
+    "w and i code": CodeEntry("WIC", "Welfare and Institutions Code", "high"),
+}
+
+# Lawyers' shorthand. `resolve_code` and `parse` accept it, because there
+# someone is naming a code. In running text the same letters are often
+# something else ("GC" is a general contractor, "LC" a letter of credit), so
+# the scanner takes an acronym only in capitals directly before a section
+# marker, and never takes a short name. See scanner._shorthand_ok.
+#
+# The two-letter forms are "medium", like "PC" and "VC" above: the parser
+# resolves them and says that it did.
+_ACRONYMS: dict[str, CodeEntry] = {
+    "bp": CodeEntry("BPC", "Business and Professions Code", "medium"),
+    "b and p": CodeEntry("BPC", "Business and Professions Code", "high"),
+    "fc": CodeEntry("FAM", "Family Code", "medium"),
+    "gc": CodeEntry("GOV", "Government Code", "medium"),
+    "h and s": CodeEntry("HSC", "Health and Safety Code", "high"),
+    "ic": CodeEntry("INS", "Insurance Code", "medium"),
+    "lc": CodeEntry("LAB", "Labor Code", "medium"),
+    "r and t": CodeEntry("RTC", "Revenue and Taxation Code", "high"),
+    "s and h": CodeEntry("SHC", "Streets and Highways Code", "high"),
+    "w and i": CodeEntry("WIC", "Welfare and Institutions Code", "high"),
+}
+_SHORT_NAMES: dict[str, CodeEntry] = {
+    "corps": CodeEntry("CORP", "Corporations Code", "high"),
+    "fish and game": CodeEntry("FGC", "Fish and Game Code", "high"),
+    "food and ag": CodeEntry("FAC", "Food and Agricultural Code", "high"),
+    "harb and nav": CodeEntry("HNC", "Harbors and Navigation Code", "high"),
+    "mil and vet": CodeEntry("MVC", "Military and Veterans Code", "high"),
+    "sts and hy": CodeEntry("SHC", "Streets and Highways Code", "high"),
+    "unemp": CodeEntry("UIC", "Unemployment Insurance Code", "high"),
+}
+
+# Shorthand that two codes share about equally. It never resolves: `parse`
+# says which codes it could mean, and `scan` drops the citation.
+_AMBIGUOUS: dict[str, tuple[CodeEntry, ...]] = {
+    "ec": (_CANONICAL["evidence code"], _CANONICAL["education code"]),
 }
 
 # Words to strip from the candidate code-name before lookup. "Cal." and
@@ -236,12 +280,17 @@ def _normalize(text: str) -> str:
 # "fish and game code" and a citation spelled "Fish & Game Code" land on the
 # same string. Building it from the literal keys keeps _CANONICAL readable.
 _LOOKUP: dict[str, CodeEntry] = {}
-for _key, _entry in _CANONICAL.items():
+for _key, _entry in [*_CANONICAL.items(), *_ACRONYMS.items(), *_SHORT_NAMES.items()]:
     _norm_key = _normalize(_key)
     _existing = _LOOKUP.get(_norm_key)
     if _existing is not None and _existing != _entry:  # pragma: no cover
         raise RuntimeError(f"code-name key collision after normalization: {_key!r}")
     _LOOKUP[_norm_key] = _entry
+
+_SHORTHAND_KIND: dict[str, ShorthandKind] = {
+    **{_normalize(k): "acronym" for k in _ACRONYMS},
+    **{_normalize(k): "short name" for k in _SHORT_NAMES},
+}
 
 # One-word forms that resolve when "Code" is omitted ("Penal 187").
 _BARE_TITLE_WORDS = {
@@ -254,7 +303,8 @@ _BARE_TITLE_WORDS = {
 def resolve_code(raw: str) -> CodeEntry | None:
     """Resolve a raw code-name token (run of words before the section marker).
 
-    Returns None if no match. Caller is responsible for surfacing a warning
+    Returns None if no match, or if the form is ambiguous (`ambiguous_codes`
+    says which codes it could mean). Caller is responsible for surfacing a warning
     based on entry.confidence.
     """
     norm = _normalize(raw)
@@ -269,6 +319,18 @@ def resolve_code(raw: str) -> CodeEntry | None:
     return None
 
 
+def shorthand_kind(raw: str) -> ShorthandKind | None:
+    """Is this code name lawyers' shorthand, safe only where someone is naming
+    a code? None for an ordinary name or abbreviation, or an unknown one."""
+    return _SHORTHAND_KIND.get(_normalize(raw))
+
+
+def ambiguous_codes(raw: str) -> tuple[CodeEntry, ...]:
+    """The codes a deliberately unresolved form could mean ("EC": Evidence or
+    Education). Empty for every other form, resolved or not."""
+    return _AMBIGUOUS.get(_normalize(raw), ())
+
+
 def all_canonical_keys() -> list[str]:
     """Return all known canonical lookup keys (for tests / introspection)."""
-    return sorted(_CANONICAL.keys())
+    return sorted([*_CANONICAL, *_ACRONYMS, *_SHORT_NAMES])
