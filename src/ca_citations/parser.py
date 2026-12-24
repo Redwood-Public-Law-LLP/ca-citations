@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from ca_citations.codes import resolve_code
+from ca_citations.codes import ambiguous_codes, resolve_code
 from ca_citations.models import ParsedCitation
 
 # Section-number pattern. Three layered parts:
@@ -167,6 +167,13 @@ def parse(text: str) -> ParsedCitation:
 
     code_entry = resolve_code(code_raw)
     if code_entry is None:
+        candidates = ambiguous_codes(code_raw)
+        if candidates:
+            titles = " or ".join(f"{c.title} ({c.law_code})" for c in candidates)
+            raise CitationParseError(
+                f"abbreviation '{code_raw.strip()}' is ambiguous: it could mean "
+                f"{titles}; name the code"
+            )
         raise CitationParseError(
             f"could not resolve California code from: {code_raw!r}"
         )

@@ -63,7 +63,24 @@ extract(opinion_text)                           # index rows, deduped on (code, 
   # ['117 Cal.App.5th 388', '340 Cal.Rptr.3d 306']
   ```
 
-Neither establishes that a provision exists, is current, or is good law.
+## Code names and shorthand
+
+`src/ca_citations/codes.py` is the list of names for the 29 codes: long names,
+California Style Manual and Bluebook abbreviations, and lawyers' shorthand
+("GC," "H&S," "W&I"). Add a missing form there, with a test.
+
+- **`parse` and `resolve_code`** accept shorthand in any case, because someone
+  is naming a code. A two-letter acronym comes back at medium confidence with
+  a warning.
+- **`scan` and `extract`** read whole documents, where "GC" may be a general
+  contractor. They accept an acronym only in capitals directly before a section
+  marker ("GC § 54950"), never after one ("section 5 of the LC") or after "the."
+  They never accept a short name without "Code" ("Fish & Game, section 5").
+- **"EC"** could be the Evidence Code or the Education Code, so it never
+  resolves. `parse` says which codes it could mean, `ambiguous_codes` lists
+  them, and `scan` leaves the citation out.
+
+Nothing here establishes that a provision exists, is current, or is good law.
 Verify against the official code text, and KeyCite before relying on any
 authority.
 

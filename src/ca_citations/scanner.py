@@ -40,7 +40,7 @@ import re
 from bisect import bisect_left
 from typing import Literal
 
-from ca_citations.codes import CodeEntry, resolve_code
+from ca_citations.codes import CodeEntry, ambiguous_codes, resolve_code, shorthand_kind
 from ca_citations.codes import _normalize as _normalize_code_name
 from ca_citations.models import Attribution, Confidence, SpannedCitation
 from ca_citations.parser import (
@@ -205,6 +205,31 @@ def _code_name_ok(candidate: str) -> bool:
     return bool(letters) and letters.isupper()
 
 
+# Words that make a following acronym a person or a thing, not a code: "the GC,
+# section 5", "our LC". Nobody writes "the GC § 54950".
+_DETERMINERS = {"the", "a", "an", "our", "your", "their", "its", "his", "her", "this", "that"}
+
+
+def _shorthand_ok(text: str, before: list[tuple[int, int]], name: str) -> bool:
+    """Can the shorthand `name`, written directly before a section marker, be
+    read as a code name? `before` holds the tokens that precede it.
+
+    An acronym can ("GC § 54950", "H & S, § 11350"), written in capitals, with
+    at most a comma after it (a period ends a sentence: "... paid the GC.
+    Section 5 requires ..."), and with no determiner before it. A short name
+    cannot: "Department of Fish & Game, section 5" is not the Fish and Game Code.
+    """
+    if shorthand_kind(name) != "acronym" or name.endswith("."):
+        return False
+    words = [w.lstrip(_OPENERS) for w in name.split()]
+    # "Cal." and "of" can come along as noise words; the acronym is the rest.
+    if any(w != w.upper() and _normalize_code_name(w) for w in words):
+        return False
+    if before:
+        words.insert(0, text[before[-1][0]:before[-1][1]].lstrip(_OPENERS))
+    return not any(w.lower() in _DETERMINERS for w in words)
+
+
 # A code name that ends a sentence ("... in the Government Code. Section 54953
 # requires ...", "... the Government Code. (§ 54953.)") is a mention, not the
 # start of a citation: the citation's code is inferred, so it is carried, not
@@ -315,6 +340,12 @@ def _walk_backward_for_code(text: str, end: int) -> tuple[CodeEntry, int] | None
         if not _code_name_ok(candidate):
             continue
         entry = resolve_code(candidate)
+        if (
+            entry is not None
+            and shorthand_kind(candidate)
+            and not _shorthand_ok(text, tokens[:-n], candidate)
+        ):
+            return None
         if entry is not None:
             if _names_other_law(text, tokens[:-n], start, entry):
                 return None
@@ -366,7 +397,9 @@ def _walk_forward_for_code(text: str, pos: int) -> tuple[CodeEntry, int] | None:
             end = base + glued.start()
         if not _code_name_ok(candidate):
             continue
-        entry = resolve_code(candidate)
+        # Shorthand is not taken here: "section 5 of the LC" is a letter of
+        # credit, "section 5 of the Fish and Game Commission policy" a policy.
+        entry = None if shorthand_kind(candidate) else resolve_code(candidate)
         if entry is not None:
             return entry, end
     return None
@@ -1028,6 +1061,12 @@ def _attribute_code(
         return _Attribution(entry.law_code, anchor.start(), span_end)
 
     before = max(0, anchor.start() - _BACKWARD_WINDOW)
+    preceding = text[before:code_end].split()
+    if preceding:
+        last = preceding[-1].lstrip(_OPENERS).rstrip(",")
+        if last == last.upper() and ambiguous_codes(last):
+            return None  # "EC § 1040": two codes share it, so none is guessed
+
     id_match = _ID_RE.search(text, before, anchor.start())
     if id_match is not None and previous:
         prior = previous[-1]
