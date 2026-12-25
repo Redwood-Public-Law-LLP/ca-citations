@@ -10,7 +10,7 @@ from importlib.resources import files
 import pytest
 
 from ca_citations import all_acts, find_acts
-from ca_citations.codes import ambiguous_codes, resolve_code, shorthand_kind
+from ca_citations.codes import _CANONICAL, ambiguous_codes, code_titles, resolve_code, shorthand_kind
 
 NAMES = json.loads(files("ca_citations").joinpath("names.json").read_text(encoding="utf-8"))
 CODES = NAMES["codes"]
@@ -21,6 +21,14 @@ def test_the_file_covers_the_29_codes_and_the_constitution() -> None:
     law_codes = [code["law_code"] for code in CODES]
     assert len(law_codes) == len(set(law_codes)) == 30
     assert "CONS" in law_codes
+
+
+def test_code_titles() -> None:
+    titles = code_titles()
+    assert len(titles) == 30
+    assert titles["GOV"] == "Government Code"
+    # The old private table still gives the same answer to the tool that reads it.
+    assert {e.law_code: e.title for e in _CANONICAL.values()} == titles
 
 
 @pytest.mark.parametrize("code", CODES, ids=lambda c: c["law_code"])

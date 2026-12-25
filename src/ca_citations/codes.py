@@ -113,6 +113,10 @@ def _load_codes() -> None:
 
 _load_codes()
 
+# The table's name before names.json. At least one tool imports it to list the
+# code titles; `code_titles` is the public way to do that.
+_CANONICAL = _LOOKUP
+
 _BY_LAW_CODE: dict[str, CodeEntry] = {
     code["law_code"]: CodeEntry(code["law_code"], code["title"], "high")
     for code in _NAMES["codes"]
@@ -159,6 +163,12 @@ def ambiguous_codes(raw: str) -> tuple[CodeEntry, ...]:
     """The codes a deliberately unresolved form could mean ("EC": Evidence or
     Education). Empty for every other form, resolved or not."""
     return _AMBIGUOUS.get(_normalize(raw), ())
+
+
+def code_titles() -> dict[str, str]:
+    """law_code -> title for every code and the Constitution ("GOV" ->
+    "Government Code"), in file order."""
+    return {law_code: entry.title for law_code, entry in _BY_LAW_CODE.items()}
 
 
 def all_canonical_keys() -> list[str]:
