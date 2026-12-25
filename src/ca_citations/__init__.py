@@ -19,9 +19,13 @@ Two layers:
   Cal.App.5th and the supplements, Cal.Rptr., P.) and gives each in California
   Style Manual form. Separate from `extract`, whose output it does not change.
 
+* **Names** (`names.json`): the shared list of code names, shorthand, and named
+  acts. `codes` reads the code names; `acts.find_acts` looks up an act by name.
+
 Consolidated 2026-11-07 from two copies that had drifted apart.
 """
 
+from ca_citations.acts import Act, all_acts, find_acts
 from ca_citations.cases import CaseCite, case_cites
 from ca_citations.extract import ExtractedCite, extract
 from ca_citations.models import ParsedCitation, SpannedCitation
@@ -29,13 +33,16 @@ from ca_citations.parser import CitationParseError, parse, try_parse
 from ca_citations.scanner import scan
 
 __all__ = [
+    "Act",
     "CaseCite",
     "CitationParseError",
     "ExtractedCite",
     "ParsedCitation",
     "SpannedCitation",
+    "all_acts",
     "case_cites",
     "extract",
+    "find_acts",
     "parse",
     "scan",
     "try_parse",

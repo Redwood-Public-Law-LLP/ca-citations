@@ -1,0 +1,453 @@
+{
+  "codes": [
+    {
+      "law_code": "BPC",
+      "title": "Business and Professions Code",
+      "csm": "Bus. & Prof. Code",
+      "bluebook": "Bus. & Prof. Code",
+      "other_names": ["BPC", "B&P Code"],
+      "acronyms": ["B&P", "BP"],
+      "short_names": [],
+      "warn": ["BP"]
+    },
+    {
+      "law_code": "CIV",
+      "title": "Civil Code",
+      "csm": "Civ. Code",
+      "bluebook": "Civ. Code",
+      "other_names": ["CIV", "CC"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": ["CC"]
+    },
+    {
+      "law_code": "CCP",
+      "title": "Code of Civil Procedure",
+      "csm": "Code Civ. Proc.",
+      "bluebook": "Civ. Proc. Code",
+      "other_names": ["CCP", "Civil Procedure Code"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "COM",
+      "title": "Commercial Code",
+      "csm": "Cal. U. Com. Code",
+      "bluebook": "Com. Code",
+      "other_names": ["COM"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "CORP",
+      "title": "Corporations Code",
+      "csm": "Corp. Code",
+      "bluebook": "Corp. Code",
+      "other_names": ["CORP"],
+      "acronyms": [],
+      "short_names": ["Corps"],
+      "warn": []
+    },
+    {
+      "law_code": "EDC",
+      "title": "Education Code",
+      "csm": "Ed. Code",
+      "bluebook": "Educ. Code",
+      "other_names": ["EDC"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "ELEC",
+      "title": "Elections Code",
+      "csm": "Elec. Code",
+      "bluebook": "Elec. Code",
+      "other_names": ["ELEC"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "EVID",
+      "title": "Evidence Code",
+      "csm": "Evid. Code",
+      "bluebook": "Evid. Code",
+      "other_names": ["EVID"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "FAM",
+      "title": "Family Code",
+      "csm": "Fam. Code",
+      "bluebook": "Fam. Code",
+      "other_names": ["FAM"],
+      "acronyms": ["FC"],
+      "short_names": [],
+      "warn": ["FC"]
+    },
+    {
+      "law_code": "FIN",
+      "title": "Financial Code",
+      "csm": "Fin. Code",
+      "bluebook": "Fin. Code",
+      "other_names": ["FIN"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "FGC",
+      "title": "Fish and Game Code",
+      "csm": "Fish & G. Code",
+      "bluebook": "Fish & Game Code",
+      "other_names": ["FGC"],
+      "acronyms": [],
+      "short_names": ["Fish & Game"],
+      "warn": []
+    },
+    {
+      "law_code": "FAC",
+      "title": "Food and Agricultural Code",
+      "csm": "Food & Agr. Code",
+      "bluebook": "Food & Agric. Code",
+      "other_names": ["FAC", "Food & Ag Code", "Food and Agriculture Code"],
+      "acronyms": [],
+      "short_names": ["Food & Ag"],
+      "warn": []
+    },
+    {
+      "law_code": "GOV",
+      "title": "Government Code",
+      "csm": "Gov. Code",
+      "bluebook": "Gov't Code",
+      "other_names": ["GOV"],
+      "acronyms": ["GC"],
+      "short_names": [],
+      "warn": ["GC"]
+    },
+    {
+      "law_code": "HNC",
+      "title": "Harbors and Navigation Code",
+      "csm": "Harb. & Nav. Code",
+      "bluebook": "Harb. & Nav. Code",
+      "other_names": ["HNC"],
+      "acronyms": [],
+      "short_names": ["Harb. & Nav."],
+      "warn": []
+    },
+    {
+      "law_code": "HSC",
+      "title": "Health and Safety Code",
+      "csm": "Health & Saf. Code",
+      "bluebook": "Health & Safety Code",
+      "other_names": ["HSC", "H&S Code"],
+      "acronyms": ["H&S"],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "INS",
+      "title": "Insurance Code",
+      "csm": "Ins. Code",
+      "bluebook": "Ins. Code",
+      "other_names": ["INS"],
+      "acronyms": ["IC"],
+      "short_names": [],
+      "warn": ["IC"]
+    },
+    {
+      "law_code": "LAB",
+      "title": "Labor Code",
+      "csm": "Lab. Code",
+      "bluebook": "Lab. Code",
+      "other_names": ["LAB"],
+      "acronyms": ["LC"],
+      "short_names": [],
+      "warn": ["LC"]
+    },
+    {
+      "law_code": "MVC",
+      "title": "Military and Veterans Code",
+      "csm": "Mil. & Vet. Code",
+      "bluebook": "Mil. & Vet. Code",
+      "other_names": ["MVC"],
+      "acronyms": [],
+      "short_names": ["Mil. & Vet."],
+      "warn": []
+    },
+    {
+      "law_code": "PEN",
+      "title": "Penal Code",
+      "csm": "Pen. Code",
+      "bluebook": "Penal Code",
+      "other_names": ["PEN", "PC"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": ["PC"]
+    },
+    {
+      "law_code": "PROB",
+      "title": "Probate Code",
+      "csm": "Prob. Code",
+      "bluebook": "Prob. Code",
+      "other_names": ["PROB"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "PCC",
+      "title": "Public Contract Code",
+      "csm": "Pub. Contract Code",
+      "bluebook": "Pub. Cont. Code",
+      "other_names": ["PCC"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "PRC",
+      "title": "Public Resources Code",
+      "csm": "Pub. Resources Code",
+      "bluebook": "Pub. Res. Code",
+      "other_names": ["PRC", "Pub. Resource Code"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "PUC",
+      "title": "Public Utilities Code",
+      "csm": "Pub. Util. Code",
+      "bluebook": "Pub. Util. Code",
+      "other_names": ["PUC", "Pub. Utilities Code", "Pub. Utils. Code"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "RTC",
+      "title": "Revenue and Taxation Code",
+      "csm": "Rev. & Tax. Code",
+      "bluebook": "Rev. & Tax. Code",
+      "other_names": ["RTC", "R&T Code"],
+      "acronyms": ["R&T"],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "SHC",
+      "title": "Streets and Highways Code",
+      "csm": "Sts. & Hy. Code",
+      "bluebook": "Sts. & High. Code",
+      "other_names": ["SHC", "S&H Code", "Sts. & Hwy. Code"],
+      "acronyms": ["S&H"],
+      "short_names": ["Sts. & Hy."],
+      "warn": []
+    },
+    {
+      "law_code": "UIC",
+      "title": "Unemployment Insurance Code",
+      "csm": "Unemp. Ins. Code",
+      "bluebook": "Unemp. Ins. Code",
+      "other_names": ["UIC"],
+      "acronyms": [],
+      "short_names": ["Unemp."],
+      "warn": []
+    },
+    {
+      "law_code": "VEH",
+      "title": "Vehicle Code",
+      "csm": "Veh. Code",
+      "bluebook": "Veh. Code",
+      "other_names": ["VEH", "VC"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": ["VC"]
+    },
+    {
+      "law_code": "WAT",
+      "title": "Water Code",
+      "csm": "Wat. Code",
+      "bluebook": "Water Code",
+      "other_names": ["WAT"],
+      "acronyms": [],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "WIC",
+      "title": "Welfare and Institutions Code",
+      "csm": "Welf. & Inst. Code",
+      "bluebook": "Welf. & Inst. Code",
+      "other_names": ["WIC", "W&I Code"],
+      "acronyms": ["W&I"],
+      "short_names": [],
+      "warn": []
+    },
+    {
+      "law_code": "CONS",
+      "title": "California Constitution",
+      "csm": "Cal. Const.",
+      "bluebook": "Cal. Const.",
+      "other_names": [],
+      "acronyms": [],
+      "short_names": [],
+      "warn": []
+    }
+  ],
+  "ambiguous": {
+    "EC": ["EVID", "EDC"]
+  },
+  "acts": [
+    {
+      "name": "Ralph M. Brown Act",
+      "law_code": "GOV",
+      "citation": "Gov. Code, §§ 54950–54963",
+      "places": ["Gov. Code, tit. 5, div. 2, pt. 1, ch. 9"],
+      "aliases": ["Brown Act"],
+      "name_source": "Gov. Code, § 54950.5: “This chapter shall be known as the Ralph M. Brown Act.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "California Public Records Act",
+      "law_code": "GOV",
+      "citation": "Gov. Code, §§ 7920.000–7931.000",
+      "places": ["Gov. Code, tit. 1, div. 10"],
+      "aliases": ["CPRA", "PRA", "Public Records Act", "Records Act"],
+      "name_source": "Gov. Code, § 7920.000: “This division shall be known and may be cited as the California Public Records Act.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "Political Reform Act of 1974",
+      "law_code": "GOV",
+      "citation": "Gov. Code, §§ 81000–91014",
+      "places": ["Gov. Code, tit. 9"],
+      "aliases": ["Political Reform Act", "PRA"],
+      "name_source": "Gov. Code, § 81000: “This title shall be known and may be cited as the ‘Political Reform Act of 1974.’”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "Housing Accountability Act",
+      "law_code": "GOV",
+      "citation": "Gov. Code, § 65589.5",
+      "places": ["Gov. Code, § 65589.5"],
+      "aliases": ["HAA"],
+      "name_source": "Gov. Code, § 65589.5, subd. (q): “This section shall be known, and may be cited, as the Housing Accountability Act.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "Density Bonus Law",
+      "law_code": "GOV",
+      "citation": "Gov. Code, §§ 65915–65918",
+      "places": ["Gov. Code, tit. 7, div. 1, ch. 4.3"],
+      "aliases": ["Density Bonus", "Density Bonus Act"],
+      "name_source": "Gov. Code, § 65915, subd. (u)(1) uses the name; no clause gives it. The chapter heading is “Density Bonuses and Other Incentives.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "Housing Element Law",
+      "law_code": "GOV",
+      "citation": "Gov. Code, §§ 65580–65589.11",
+      "places": ["Gov. Code, tit. 7, div. 1, ch. 3, art. 10.6"],
+      "aliases": ["Housing Element", "Housing Elements"],
+      "name_source": "Other sections use the name (Gov. Code, § 65582.1); no clause gives it. The article heading is “Housing Elements.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "Permit Streamlining Act",
+      "law_code": "GOV",
+      "citation": "Gov. Code, §§ 65920–65964.5",
+      "places": ["Gov. Code, tit. 7, div. 1, ch. 4.5"],
+      "aliases": ["PSA", "Permit Streamlining"],
+      "name_source": "Gov. Code, § 65920, subd. (a): “This chapter shall be known and may be cited as the Permit Streamlining Act.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "Subdivision Map Act",
+      "law_code": "GOV",
+      "citation": "Gov. Code, §§ 66410–66499.41",
+      "places": ["Gov. Code, tit. 7, div. 2"],
+      "aliases": ["Map Act", "SMA"],
+      "name_source": "Gov. Code, § 66410: “This division may be cited as the Subdivision Map Act.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "Mitigation Fee Act",
+      "law_code": "GOV",
+      "citation": "Gov. Code, §§ 66000–66025",
+      "places": ["Gov. Code, tit. 7, div. 1, ch. 5", "Gov. Code, tit. 7, div. 1, ch. 6", "Gov. Code, tit. 7, div. 1, ch. 7", "Gov. Code, tit. 7, div. 1, ch. 7.5", "Gov. Code, tit. 7, div. 1, ch. 8", "Gov. Code, tit. 7, div. 1, ch. 9"],
+      "aliases": ["Fee Act", "Impact Fee Act"],
+      "name_source": "Gov. Code, § 66000.5, subd. (a): chapters 5, 6, 7, 7.5, 8, and 9 “shall be known and may be cited as the Mitigation Fee Act.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "Surplus Land Act",
+      "law_code": "GOV",
+      "citation": "Gov. Code, §§ 54220–54234",
+      "places": ["Gov. Code, tit. 5, div. 2, pt. 1, ch. 5, art. 8"],
+      "aliases": ["Surplus Land", "SLA"],
+      "name_source": "Name used in practice; the codes do not use it. The article heading is “Surplus Land.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "Government Claims Act",
+      "law_code": "GOV",
+      "citation": "Gov. Code, §§ 810–998.3",
+      "places": ["Gov. Code, tit. 1, div. 3.6"],
+      "aliases": ["Claims Act", "Tort Claims Act", "Government Tort Claims Act"],
+      "name_source": "Gov. Code, § 810, subd. (b): “This division may be referred to as the Government Claims Act.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "Planning and Zoning Law",
+      "law_code": "GOV",
+      "citation": "Gov. Code, §§ 65000–66499.58",
+      "places": ["Gov. Code, tit. 7"],
+      "aliases": ["Planning and Zoning", "Planning Zoning Law", "Zoning Law"],
+      "name_source": "Gov. Code, § 65000: “This title may be cited as the Planning and Zoning Law.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "California Environmental Quality Act",
+      "law_code": "PRC",
+      "citation": "Pub. Resources Code, §§ 21000–21189.91",
+      "places": ["Pub. Resources Code, div. 13"],
+      "aliases": ["CEQA", "Environmental Quality Act"],
+      "name_source": "Pub. Resources Code, § 21050: “This division shall be known and may be cited as the California Environmental Quality Act.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "Proposition 218",
+      "law_code": "CONS",
+      "citation": "Cal. Const., arts. XIII C, XIII D",
+      "places": ["Cal. Const., art. XIII C", "Cal. Const., art. XIII D"],
+      "aliases": ["Prop. 218", "Right to Vote on Taxes Act"],
+      "name_source": "State history notes for arts. XIII C and XIII D: “added Nov. 5, 1996, by Prop. 218.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "Proposition 26",
+      "law_code": "CONS",
+      "citation": "Cal. Const., art. XIII A, § 3; art. XIII C, § 1",
+      "places": ["Cal. Const., art. XIII A, § 3", "Cal. Const., art. XIII C, § 1"],
+      "aliases": ["Prop. 26"],
+      "name_source": "State history notes for both sections: “amended Nov. 2, 2010, by Prop. 26.”",
+      "checked": "2026-12-24"
+    },
+    {
+      "name": "Local Agency Public Construction Act",
+      "law_code": "PCC",
+      "citation": "Pub. Contract Code, §§ 20100–20929",
+      "places": ["Pub. Contract Code, div. 2, pt. 3, ch. 1"],
+      "aliases": ["Public Construction Act"],
+      "name_source": "Pub. Contract Code, § 20100: “This chapter may be cited as the Local Agency Public Construction Act.”",
+      "checked": "2026-12-24"
+    }
+  ]
+}
