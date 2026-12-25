@@ -63,11 +63,23 @@ extract(opinion_text)                           # index rows, deduped on (code, 
   # ['117 Cal.App.5th 388', '340 Cal.Rptr.3d 306']
   ```
 
-## Code names and shorthand
+## Names
 
-`src/ca_citations/codes.py` is the list of names for the 29 codes: long names,
-California Style Manual and Bluebook abbreviations, and lawyers' shorthand
-("GC," "H&S," "W&I"). Add a missing form there, with a test.
+[`src/ca_citations/names.json`](src/ca_citations/names.json) is the one list of
+names for the 29 codes and the Constitution, and of acts known by name. It is
+plain JSON so that tools in other languages can copy it, with a test that fails
+when the copy drifts.
+
+**To add or change a name,** edit that file and open a pull request. A
+maintainer approves every name before it merges, because a wrong one sends every
+reader to the wrong law. The tests check that each form resolves the way the
+file says.
+
+### Codes
+
+Each code has its title, its California Style Manual and Bluebook
+abbreviations, other names, and lawyers' shorthand ("GC," "H&S," "W&I"). A form
+listed under `warn` resolves at medium confidence with a warning.
 
 - **`parse` and `resolve_code`** accept shorthand in any case, because someone
   is naming a code. A two-letter acronym comes back at medium confidence with
@@ -79,6 +91,21 @@ California Style Manual and Bluebook abbreviations, and lawyers' shorthand
 - **"EC"** could be the Evidence Code or the Education Code, so it never
   resolves. `parse` says which codes it could mean, `ambiguous_codes` lists
   them, and `scan` leaves the citation out.
+
+### Acts
+
+```python
+from ca_citations import find_acts
+
+[a.citation for a in find_acts("Brown Act")]   # ['Gov. Code, §§ 54950–54963']
+[a.name for a in find_acts("PRA")]             # the Public Records Act and the Political Reform Act
+```
+
+`find_acts` returns every act that goes by exactly that name. The list is short
+and curated: an empty result means the act is not on it, not that no such act
+exists. Each entry says what the name rests on (`name_source`) and when it was
+last checked against the codes (`checked`). Recheck an entry when its sections
+are renumbered.
 
 Nothing here establishes that a provision exists, is current, or is good law.
 Verify against the official code text, and KeyCite before relying on any
