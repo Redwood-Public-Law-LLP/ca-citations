@@ -10,7 +10,13 @@ from importlib.resources import files
 import pytest
 
 from ca_citations import all_acts, find_acts
-from ca_citations.codes import _CANONICAL, ambiguous_codes, code_titles, resolve_code, shorthand_kind
+from ca_citations.codes import (
+    _CANONICAL,
+    ambiguous_codes,
+    code_titles,
+    resolve_code,
+    shorthand_kind,
+)
 
 NAMES = json.loads(files("ca_citations").joinpath("names.json").read_text(encoding="utf-8"))
 CODES = NAMES["codes"]
