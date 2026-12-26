@@ -404,10 +404,20 @@ _DOCUMENT_NOUN = (
     r"(?:charter|by-?laws|plan|agreement|contract|lease|treaty|ordinance|compact|"
     r"convention|covenants?|declaration|policy|rules|regulations|code|act)\b"
 )
+# "of this charter", "of the reorganization plan". Not "of the California
+# Constitution and Education Code section 92030": there the code is a second
+# source, and the article is the Constitution's. Only that name is let through:
+# "of the Nevada Constitution and Government Code section 1090" and an
+# association's "of the Constitution and By-Laws" are still someone else's.
 _OTHER_DOCUMENT = re.compile(
-    r"\s*,?\s*of\s+(?:the|this|its|that|said|such|their|a|an)\s+(?:[\w'’.-]+\s+){0,4}?"
-    + _DOCUMENT_NOUN,
-    re.IGNORECASE,
+    rf"""\s*,?\s*of\s+
+    (?!(?-i:
+        (?:the|this|said)\s+(?:California\s+)?(?:[Ss]tate\s+)?Constitution\b
+        (?!\s+(?:Act|(?:and|or|&)\s+(?:[Bb]y-?[Ll]aws|[Rr]ules))\b)
+    ))
+    (?:the|this|its|that|said|such|their|a|an)\s+(?:[\w'’.-]+\s+){{0,4}}?
+    {_DOCUMENT_NOUN}""",
+    re.VERBOSE | re.IGNORECASE,
 )
 
 # The California Constitution, by a name that can be no other's. Not the

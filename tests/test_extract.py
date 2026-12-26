@@ -997,6 +997,38 @@ def test_californias_name_nearby_is_not_enough(text: str) -> None:
     assert articles(text) == set()
 
 
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # Named right beside the article; the code after it is a second source.
+        ("the provisions of section 9(g), article IX of the California Constitution and "
+         "Education Code section 92030", {"IX"}),
+        ("in conflict with article VII of the Constitution and Government Code section 18598.",
+         {"VII"}),
+        ("the terms of article XVI of the Constitution. The bond act received the requisite "
+         "electorate approval", {"XVI"}),
+        ("the directive of article VII of the Constitution is Government Code section 3000",
+         {"VII"}),
+        # Invented: an association's own, another state's, a foreign one, and a
+        # former article.
+        ("article III of the association's constitution and by-laws", set()),
+        ("article III of the Constitution and By-Laws", set()),
+        ("article III of the Constitution and Rules of the union", set()),
+        ("article III of the Association's Constitution and Government Code section 3543.1",
+         set()),
+        ("article V of its constitution and the City Charter", set()),
+        ("article X of the Nevada Constitution and Government Code section 1090", set()),
+        ("article VI of the Constitution Act, 1867", set()),
+        ("former article XX, section 11 of the California Constitution and Government Code "
+         "section 1021", set()),
+    ],
+)
+def test_a_code_after_the_constitution_does_not_take_the_article(
+    text: str, expected: set[str]
+) -> None:
+    assert articles(text) == expected
+
+
 def test_a_footnote_number_is_not_part_of_a_constitution_section() -> None:
     """Section 6 and footnote 1. The article is certain; "6.1" would be wrong."""
     text = "under California Constitution, article VI, section 6.1 Specifically, we are asked"
