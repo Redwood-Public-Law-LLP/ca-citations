@@ -128,15 +128,35 @@ def not_a_california_number(text: str, marker: str, num_start: int) -> bool:
 # not cited at all rather than cut back to § 1382. Members of the list before
 # it stay. Cost: a real one-digit decimal section followed by a capitalized
 # word, as in a heading ("Civil Code Section 1942.1 In one sentence"), is lost.
+#
+# In two places the words after the number show that its last digit is not a
+# footnote's, and the number is cited:
+#
+#   "section 6404.5 Footnote No. 1 prohibits"   the note is written out.
+#   "Section 3543.1 Subdivision (b) provides"   a subdivision of the section,
+#                                               in a text that capitalizes both.
+#
+# "Subdivision" alone does not show it. After a lowercase "section", or before
+# "of", it usually opens the next sentence: "section 2 and section 7.4
+# Subdivision (a) of section 2 contains" is section 7 and footnote 4.
 _DECIMAL_FOOTNOTE_NUM_RE = re.compile(r"\d+(?:\.\d+)*\.\d")
 _LIST_FOOTNOTE_NUM_RE = re.compile(r"\d{1,2}")
 _CAPITALIZED_WORD_AFTER_RE = re.compile(r"[ \t]+[A-Z]")
+_FOOTNOTE_WRITTEN_OUT_RE = re.compile(r"[ \t]+Footnote\s+No\.\s*\d")
+_CAPITALIZED_SECTION_BEFORE_RE = re.compile(r"\bSection\s$")
+_ITS_SUBDIVISION_AFTER_RE = re.compile(r"[ \t]+Subdivision\s+(?:\(\w{1,5}\))++(?!\s+of\b)")
 
 
 def footnote_against_number(text: str, num: str, num_end: int, list_member: bool) -> bool:
     """Is `num`, ending at `num_end`, a section number with a footnote number
     run into it? `list_member` is True for a number after the first in a list."""
     if _CAPITALIZED_WORD_AFTER_RE.match(text, num_end) is None:
+        return False
+    num_start = num_end - len(num)
+    if _FOOTNOTE_WRITTEN_OUT_RE.match(text, num_end) or (
+        _ITS_SUBDIVISION_AFTER_RE.match(text, num_end)
+        and _CAPITALIZED_SECTION_BEFORE_RE.search(text, max(0, num_start - 9), num_start)
+    ):
         return False
     if _DECIMAL_FOOTNOTE_NUM_RE.fullmatch(num):
         return True

@@ -364,11 +364,25 @@ def find_section_lists(text: str, default_code: str | None = None) -> list[Extra
 # So an article is kept only when the text says whose it is:
 #
 #   1. a constitution is named with it, in the same sentence, and it is not
-#      the federal one; or
+#      the federal one;
 #   2. the article has a letter ("XIII A", "XIII D"), a form the federal
-#      Constitution never has and other documents rarely do.
+#      Constitution never has and other documents rarely do;
+#   3. it carries on a list that the California Constitution's name began:
+#      "(Cal. Const., art. IV, § 17; art. XI, § 10)"; or
+#   4. it has a section number, and a few linking words join it to the
+#      California Constitution's name just before: "the California
+#      Constitution provides in article II, section 10".
 #
 # and never when the words after it name some other document.
+#
+# Rules 3 and 4 reach further for the name than rule 1 does, so what may stand
+# between is a closed list of words, not a distance. Prose turns to another
+# source without warning: "the California Constitution has no
+# case-or-controversy requirement like that of article III". The name must say
+# California's or "the state": "(Const., art. II, § 1" may be an association's
+# own. Both rules decline an article that the words after it give to something
+# else ("art. XV of San José's charter"), and an old number ("formerly art. XI,
+# § 18"), though a list runs on past an old number.
 
 _CONST_WORD = re.compile(r"\bConst(?:\.|itutions?\b)", re.IGNORECASE)
 # How far a sentence is searched for the constitution's name.
@@ -386,33 +400,151 @@ _ONLY_PUNCTUATION = re.compile(r"[\s,(\[]*")
 _LEADS_TO_NAME = re.compile(
     r"(?:\bof\s+(?:the\s+|our\s+|said\s+|this\s+)?[\w.\s]{0,22}|,\s*)$"
 )
-_OTHER_DOCUMENT = re.compile(
-    r"\s*,?\s*of\s+(?:the|this|its|that|said|such|their|a|an)\s+(?:[\w'’.-]+\s+){0,4}?"
+_DOCUMENT_NOUN = (
     r"(?:charter|by-?laws|plan|agreement|contract|lease|treaty|ordinance|compact|"
-    r"convention|covenants?|declaration|policy|rules|regulations|code|act)\b",
-    re.IGNORECASE,
+    r"convention|covenants?|declaration|policy|rules|regulations|code|act)\b"
 )
+# "of this charter", "of the reorganization plan". Not "of the California
+# Constitution and Education Code section 92030": there the code is a second
+# source, and the article is the Constitution's. Only that name is let through:
+# "of the Nevada Constitution and Government Code section 1090" and an
+# association's "of the Constitution and By-Laws" are still someone else's.
+_OTHER_DOCUMENT = re.compile(
+    rf"""\s*,?\s*of\s+
+    (?!(?-i:
+        (?:the|this|said)\s+(?:California\s+)?(?:[Ss]tate\s+)?Constitution\b
+        (?!\s+(?:Act|(?:and|or|&)\s+(?:[Bb]y-?[Ll]aws|[Rr]ules))\b)
+    ))
+    (?:the|this|its|that|said|such|their|a|an)\s+(?:[\w'’.-]+\s+){{0,4}}?
+    {_DOCUMENT_NOUN}""",
+    re.VERBOSE | re.IGNORECASE,
+)
+
+# The California Constitution, by a name that can be no other's. Not the
+# plural: "the federal and state Constitutions" are two.
+_CALIFORNIA_NAME = (
+    r"\b(?:Cal[.,]\s*Const\.|California\s+(?:[Ss]tate\s+)?Constitution\b"
+    r"|(?:[Tt]he|[Oo]ur|[Tt]his)\s+[Ss]tate\s+Constitution\b"
+    r"|Constitution\s+of\s+(?:the\s+State\s+of\s+)?California\b)"
+)
+_CALIFORNIA_NAME_RE = re.compile(_CALIFORNIA_NAME)
+
+# Rule 3: what may stand between two articles of one list. It holds no period
+# but an abbreviation's and no unmatched ")", so a list ends with its sentence
+# or its parenthetical. A short description is passed over unless it names
+# another source. "Id." is not here: `extract` never keeps an "Id." cite.
+_ANOTHER_SOURCE = rf"\b(?:{_DOCUMENT_NOUN}|federal\b|United\s+States\b|U\.\s?S\.|Const)"
+_LIST_MATERIAL = re.compile(
+    rf"""(?:
+        \(\w{{1,5}}\)                                               # "(a)"
+      | ,(?![^;]*{_ANOTHER_SOURCE})\s+[a-z][a-z'’\s-]{{2,60}}(?=;)  # ", vacancies;"
+      | \((?![^)]*{_ANOTHER_SOURCE})[^()\d§]{{3,250}}\)             # "(no public money)"
+      | [\s,;(§\-\u2010-\u2015]
+      | \d+(?:\.\d+)*\b                                           # "17-19, 28"
+      | subds?\.
+      | (?:and|or|see|also|now|then|former(?:ly)?|sections?|subdivisions?)\b
+      | art\s+[IVXL]+\b                                           # "art IV" for "art. IV"
+    )*+""",
+    re.VERBOSE | re.IGNORECASE,
+)
+_LIST_REACH = 320
+
+# Rule 4: the name, and the words that lead from it to an article. Two of the
+# links need more. "As" needs a verb that puts a provision into the
+# Constitution: "no such limit is in the California Constitution, as article
+# III, section 2 is" turns to someone else's article. "Is found in" must not
+# have the federal side for its subject: "the federal counterpart to this
+# clause of the California Constitution is found in article I, section 10".
+_LINKED_NAME = re.compile(
+    rf"""(?:
+        {_CALIFORNIA_NAME} (?:
+            \s+(?:provides|states|declares),?\s+in
+          | \s+at
+          | [\s,(]+(?:specifically|e\.g\.|(?:see\s+)?now),?
+        )
+      | \b(?:added|incorporated|became\s+part|renumbered)\b [^.;]{{0,80}}?
+        {_CALIFORNIA_NAME} ,?\s+(?:in\s+\d{{4}}\s+)?as       # "in 1879 as"
+    )\s+$""",
+    re.VERBOSE,
+)
+_FOUND_IN = re.compile(
+    _CALIFORNIA_NAME + r"\s+(?:is|was)\s+(?:(?:found|contained)\s+)?in\s+$"
+)
+_FEDERAL_SIDE = re.compile(r"\b(?:federal|United\s+States|counterpart)\b[^.;]*$", re.IGNORECASE)
+_LINK_REACH = 160
+
+# What makes rules 3 and 4 decline. First, words after the article (and its
+# subdivisions) that give it to something else: "art. XV of San José's
+# charter"; "art. I, § 10, cl. 1, U.S. Const."; "art. II, ch. 8, Mun. Code";
+# "art. XV, § 1500, San José City Charter".
+_CLAIMED_AFTER = re.compile(
+    rf"""(?:
+        [\s,] | \(\w{{1,5}}\) | \d+\b | and\s+(?=[(\d])
+      | (?:subdivision|paragraph|clause)s?\b | (?:subd|par|cl)s?\.
+    )*+
+    (?: of\b | federal\b | (?:chapter|ch|division|div|title|tit|part)\b
+      | (?-i:(?:[A-Z][\w.'’-]*\s+){{0,4}}(?=[A-Z]))(?:{_DOCUMENT_NOUN}|Const)
+    )""",
+    re.VERBOSE | re.IGNORECASE,
+)
+# Second, an old number: "formerly art. XI, § 18", "then art. XIII, § 21",
+# "art. XIII, § 42, now art. XVI, § 17".
+_OLD_NUMBER_BEFORE = re.compile(r"\b(?:former(?:ly)?|then)[\s,(]*$", re.IGNORECASE)
+_OLD_NUMBER_AFTER = re.compile(r"[\s,(]*now\b", re.IGNORECASE)
+
+
+def _whose(text: str, name: re.Match[str]) -> str:
+    """Whose "Constitution" is `name`? 'federal', 'california', or 'unsaid':
+    "the Constitution" alone, or a name this module does not know."""
+    if is_federal_constitution(text, name.start(), name.end()):
+        return "federal"
+    near = _CALIFORNIA_NAME_RE.finditer(text, max(0, name.start() - 30), name.end() + 30)
+    return "california" if any(n.start() <= name.start() < n.end() for n in near) else "unsaid"
 
 
 def _constitution_named(text: str, start: int, end: int) -> str | None:
-    """'california', 'federal', or None: the constitution named in the same
-    sentence as the article at text[start:end], nearest first."""
+    """Whose constitution is named in the same sentence as the article at
+    text[start:end], nearest first (see `_whose`), or None if none is."""
     # Directly before: "Cal. Const., art. I", "Constitution (art. I, § 8)".
     lo = max(0, start - 40)
     before = [m for m in _CONST_WORD.finditer(text, lo, start)
               if _ONLY_PUNCTUATION.fullmatch(text, m.end(), start)]
     if before:
-        m = before[-1]
-        return "federal" if is_federal_constitution(text, m.start(), m.end()) else "california"
+        return _whose(text, before[-1])
     # After, in the same sentence: "article XIII D, section 6, of the
     # California Constitution".
     stop = _SENTENCE_END.search(text, end, end + _NAME_WINDOW)
     hi = stop.start() if stop else min(len(text), end + _NAME_WINDOW)
     for m in _CONST_WORD.finditer(text, end, hi):
-        if not _LEADS_TO_NAME.search(text, end, m.start()):
-            continue
-        return "federal" if is_federal_constitution(text, m.start(), m.end()) else "california"
+        if _LEADS_TO_NAME.search(text, end, m.start()):
+            return _whose(text, m)
     return None
+
+
+def _carries_on_the_list(text: str, list_from: int | None, start: int) -> bool:
+    """Rule 3: is there only list material from `list_from` to `start`?"""
+    return (
+        list_from is not None
+        and start - list_from <= _LIST_REACH
+        and _LIST_MATERIAL.fullmatch(text, list_from, start) is not None
+    )
+
+
+def _linked_to_the_name(text: str, start: int) -> bool:
+    """Rule 4: does the California Constitution's name lead straight to `start`?"""
+    lo = max(0, start - _LINK_REACH)
+    if _LINKED_NAME.search(text, lo, start):
+        return True
+    found = _FOUND_IN.search(text, lo, start)
+    return found is not None and _FEDERAL_SIDE.search(text, lo, found.start()) is None
+
+
+def _is_an_old_number(text: str, start: int, end: int) -> bool:
+    """Does the text give the article at text[start:end] as a former number?"""
+    return (
+        _OLD_NUMBER_BEFORE.search(text, max(0, start - 20), start) is not None
+        or _OLD_NUMBER_AFTER.match(text, end) is not None
+    )
 
 
 def find_constitution(text: str) -> list[ExtraCite]:
@@ -426,21 +558,40 @@ def find_constitution(text: str) -> list[ExtraCite]:
     Prop 13 (art. XIII A) and Prop 218 (art. XIII D) are core practice here.
     """
     out: list[ExtraCite] = []
+    list_from: int | None = None  # how far a list that California's name began has got
     for m in _CONST.finditer(text):
         art = re.sub(r"\s+", " ", m.group("article").upper()).strip()
         # "XIIIA" written without a space is the same article as "XIII A".
         art = re.sub(r"^([IVXL]+)([A-D])$", r"\1 \2", art)
         section = m.group("section")
         end = m.end()
-        if section and (_FRACTION_AFTER_RE.match(text, end) or text[end:end + 1].isalpha()):
-            # "art. VI, § 4½" is not section 4, and "§ 1a" is not section 1 (nor
-            # is OCR's "2y2" section 2): keep the article, not the section.
+        if section and (
+            _FRACTION_AFTER_RE.match(text, end)
+            or text[end:end + 1].isalpha()
+            or footnote_against_number(text, section, end, list_member=False)
+        ):
+            # "art. VI, § 4½" is not section 4, "§ 1a" is not section 1 (nor is
+            # OCR's "2y2" section 2), and "section 17.6 A dominant theme" is not
+            # section 17.6: keep the article, not the section.
             section, end = None, m.end("article")
         named = _constitution_named(text, m.start(), end)
         if named == "federal" or _OTHER_DOCUMENT.match(text, end):
             continue
         if named is None and " " not in art:
-            continue  # a bare "article VI": the text does not say whose
+            # A bare "article VI": California's only if a list or a linking
+            # phrase carries the name to it.
+            tied = _carries_on_the_list(text, list_from, m.start()) or (
+                section is not None and _linked_to_the_name(text, m.start())
+            )
+            if not tied or _CLAIMED_AFTER.match(text, m.end()):
+                continue
+            if _is_an_old_number(text, m.start(), m.end()):
+                # Not kept; the list goes on from it, or from its closing ")".
+                list_from = m.end() + text.startswith(")", m.end())
+                continue
+            named = "california"
+        if named == "california":
+            list_from = m.end()
         out.append(
             ExtraCite(
                 code="CONS",
