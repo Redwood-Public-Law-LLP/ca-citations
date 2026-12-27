@@ -886,6 +886,20 @@ def articles(text: str) -> set[str]:
          {"I-4", "IX-8", "XVI-5", "XVI-3"}),
         ("a hospital district is an entity covered by Cal. Const., art. XIII, § 25 (now art. "
          "XVI, § 6).", {"XIII-25", "XVI-6"}),
+        ("pursuant to Fish and Game Code section 5943 and California Constitution, article I, "
+         "section 25 and article X, sections 2 and 4. He also sought", {"I-25", "X-2"}),
+        # Invented. What "and" joins is a second source.
+        ("(Cal. Const., art. XI, § 5; art. XI, § 7 and Gov. Code, § 37100.)", {"XI-5", "XI-7"}),
+        ("(Cal. Const., art. XI, § 5; art. XI, §§ 7 & 9 & Gov. Code, § 37100.)",
+         {"XI-5", "XI-7"}),
+        ("(Cal. Const., art. I, § 7; art. IV, § 16, and U.S. Const., 14th Amend.)",
+         {"I-7", "IV-16"}),
+        # A one-word description is not a verb.
+        ("(Cal. Const., art. I, § 7 (due process); art. I, § 13 (searches); art. I, § 16, juries; "
+         "art. I, § 24.)", {"I-7", "I-13", "I-16", "I-24"}),
+        # "Renumbered from": this number is the current one.
+        ("(Cal. Const., art. XI, § 5; art. XVI, § 6 (renumbered from art. XIII, § 25).)",
+         {"XI-5", "XVI-6"}),
     ],
 )
 def test_a_list_carries_californias_name(text: str, expected: set[str]) -> None:
@@ -897,29 +911,14 @@ def test_a_list_carries_californias_name(text: str, expected: set[str]) -> None:
     [
         ("the California Constitution provides in article II, section 10 (a): \"Sec. 10.",
          {"II-10"}),
-        # "17.6 A" is section 17 and a footnote, and no name leads to article IV there.
-        ("was added to the California Constitution in 1879 as article IV, section 32, which was "
-         "the substantive equivalent of article IV, section 17.6 A dominant theme", {"IV-32"}),
+        ("The California Constitution provides, in article XI, section 7: “A county or city",
+         {"XI-7"}),
         ("With regard to the California Constitution specifically, article VII, section 1, "
          "subdivision (b) provides", {"VII-1"}),
-        ("The only other reference to grand juries in the California Constitution is in article "
-         "I, section 14, providing", {"I-14"}),
-        ("the due process clause of the California Constitution was found in article I, "
-         "section 13 which provided", {"I-13"}),
         ("as contemplated in the California Constitution at article XVI, section 17 (h).",
          {"XVI-17"}),
         ("of the California Constitution (see now art. IV, § 16, and art. I, § 7) requiring",
          {"IV-16", "I-7"}),
-        ("The California Constitution provides, in article XI, section 7: “A county or city",
-         {"XI-7"}),
-        ("The proposition incorporated language virtually identical to section 1070 into the "
-         "California Constitution, as article I, section 2, subdivision (b).", {"I-2"}),
-        ("the CRL became part of the California Constitution as article XIII, section 19, later "
-         "renumbered article XVI, section 16", {"XIII-19"}),
-        ("Proposition 7 renumbered article II, section 8 of the state Constitution as article "
-         "II, section 4, and revised", {"II-8", "II-4"}),
-        ("The separation of powers doctrine is found in our state Constitution at article III, "
-         "section 3, which provides", {"III-3"}),
     ],
 )
 def test_linking_words_carry_californias_name(text: str, expected: set[str]) -> None:
@@ -927,16 +926,101 @@ def test_linking_words_carry_californias_name(text: str, expected: set[str]) -> 
 
 
 @pytest.mark.parametrize(
+    "text",
+    [
+        # From published opinions. The words say where a provision once stood, or
+        # was first put, not where it is.
+        "was added to the California Constitution in 1879 as article IV, section 32, which was "
+        "the substantive equivalent of article IV, section 17.6 A dominant theme",
+        "the due process clause of the California Constitution was found in article I, section 13 "
+        "which provided",
+        "the CRL became part of the California Constitution as article XIII, section 19, later "
+        "renumbered article XVI, section 16",
+        "The substance of what is now article V, section 13 was originally added to the state "
+        "Constitution as article V, section 21.",
+        "(substantially incorporated in the California Constitution as article I, section 19)",
+        # Invented.
+        "under the former California Constitution at article XI, section 8",
+        "provisions of the former California Constitution (e.g., art. XI, § 6; art. XI, § 8)",
+    ],
+)
+def test_where_a_provision_once_stood_is_not_indexed(text: str) -> None:
+    assert articles(text) == set()
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # Invented. "Former" before the Constitution's name covers its whole list.
+        ("(Former Cal. Const., art. XI, § 6; art. XI, § 8.)", set()),
+        ("(Former Cal. Const., art. XI, §§ 6, 7 and art. XI, § 8.)", set()),
+        ("(Former California Constitution, article XI, section 6 and article XI, section 8.)",
+         set()),
+        # Until a "now".
+        ("(Former Cal. Const., art. I, § 13, now art. I, § 16.)", {"I-16"}),
+        ("(Former Cal. Const., art. XI, § 6; art. XI, § 8 (now art. XI, § 5).)", {"XI-5"}),
+        # Before one member, it covers that member.
+        ("(Cal. Const., art. XI, § 5; former art. XI, § 6; art. XI, § 8.)", {"XI-5", "XI-8"}),
+        # Before another list, it does not reach this one.
+        ("(Former Cal. Const., art. I, § 13; Cal. Const., art. XI, § 5; art. XI, § 8.)",
+         {"XI-5", "XI-8"}),
+    ],
+)
+def test_former_before_the_constitutions_name_covers_its_list(
+    text: str, expected: set[str]
+) -> None:
+    assert articles(text) == expected
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Formerly Cal. Const.", "then Cal. Const.", "prior Cal. Const.", "Old Cal. Const.",
+     "the original California Constitution", "the 1879 California Constitution"],
+)
+def test_other_words_for_a_former_constitution_cover_its_list(name: str) -> None:
+    assert "XI-8" not in articles(f"({name}, art. XI, § 6; art. XI, § 8.)")
+
+
+@pytest.mark.parametrize(
+    "old",
+    ["§ 21, now § 3", "§ 21 (now art. XVI, § 3)", "§ 21 [now § 3]", "§§ 21-25, now § 3",
+     "§§ 21, 25, now § 3", "§ 21, subd. (a), now § 3", "§ 21(a), now § 3", "§ 21, currently § 3",
+     "§ 21, later art. XVI, § 3", "§ 21 (since repealed)", "§ 21 (repealed in 1974)",
+     "§ 21, renumbered in 1974 as art. XVI, § 3", "§ 21, as amended and renumbered in 1974",
+     "§ 21 (superseded in 1974)", "§ 21, which became art. XVI, § 3", "§ 21, before 1974",
+     "§ 21 (until 1974)", "§ 21, then in effect", "§ 21, as it read in 1960",
+     "§ 21, as it then stood"],
+)
+def test_words_that_make_the_number_before_them_an_old_one(old: str) -> None:
+    assert "XIII-21" not in articles(f"(Cal. Const., art. XI, § 5; art. XIII, {old}.)")
+
+
+@pytest.mark.parametrize(
     "text,expected",
     [
         # Another document, named before the article or after it.
         ("(Cal. Const., art. XI, § 5; Bylaws, art. III, § 1.)", {"XI-5"}),
-        ("(Cal. Const., art. XI, § 5; San José City Charter, art. XV, § 1500.)", {"XI-5"}),
-        ("(Cal. Const., art. XI, § 5; art. XV, § 1500 of the San José City Charter.)", {"XI-5"}),
-        ("(Cal. Const., art. XI, § 5; art. XV of San José's charter.)", {"XI-5"}),
-        ("(Cal. Const., art. XI, § 5; art. XV, § 1500, San José City Charter.)", {"XI-5"}),
+        ("(Cal. Const., art. XI, § 5; Rivermont City Charter, art. XV, § 1500.)", {"XI-5"}),
+        ("(Cal. Const., art. XI, § 5; art. XV, § 1500 of the Rivermont City Charter.)", {"XI-5"}),
+        ("(Cal. Const., art. XI, § 5; art. XV of Rivermont's charter.)", {"XI-5"}),
+        ("(Cal. Const., art. XI, § 5; art. XV, § 1500, Rivermont City Charter.)", {"XI-5"}),
         ("(Cal. Const., art. XI, § 5; art. III, § 4, Bylaws.)", {"XI-5"}),
         ("(Cal. Const., art. XI, § 5; art. II, ch. 8, Mun. Code.)", {"XI-5"}),
+        ("(Cal. Const., art. XI, § 5; art. XV, §§ 1500-1510 of the Rivermont City Charter.)",
+         {"XI-5"}),
+        ("(Cal. Const., art. XI, § 5; art. XV, §§ 1500.1 to 1500.4 of the Rivermont City "
+         "Charter.)", {"XI-5"}),
+        ("(Cal. Const., art. XI, § 5; art. XV, § 1500 et seq., Rivermont City Charter.)",
+         {"XI-5"}),
+        ("(Cal. Const., art. XI, § 5; art. XV, § 1500a of the Rivermont City Charter.)",
+         {"XI-5"}),
+        ("(Cal. Const., art. XI, § 5; art. XV, § 1500, subds. (a)-(c), of the Rivermont City "
+         "Charter.)", {"XI-5"}),
+        ("(Cal. Const., art. XI, § 5; art. XV, § 1500 [Rivermont City Charter].)", {"XI-5"}),
+        ("(Cal. Const., art. XI, § 5; art. XV, § 1500, Rivermont City and County Charter.)",
+         {"XI-5"}),
+        ("(Cal. Const., art. XI, § 5; art. XV, § 1500 (city charter).)", {"XI-5"}),
+        ("(Cal. Const., art. XI, § 5; art. III, § 4 [the lodge's bylaws].)", {"XI-5"}),
         # A code or a case ends the list.
         ("(Cal. Const., art. XI, § 5; Gov. Code, § 34450; art. III, § 4.)", {"XI-5"}),
         ("(Cal. Const., art. XI, § 5; Smith v. Jones (1969) 1 Cal.3d 56; art. III, § 4.)",
@@ -947,13 +1031,20 @@ def test_linking_words_carry_californias_name(text: str, expected: set[str]) -> 
         ("(Cal. Const., art. I, § 7; art. I, § 10, cl. 1, U.S. Const.)", {"I-7"}),
         ("(Cal. Const., art. I, § 7; art. I, § 10, federal Constitution.)", {"I-7"}),
         ("(Cal. Const., art. I, § 7; art. X, § 1, Nevada Constitution.)", {"I-7"}),
+        ("(Cal. Const., art. I, § 7; art. I, § 10 (U.S.).)", {"I-7"}),
+        ("(Cal. Const., art. VI, § 10; art. III, § 2 (the federal case-or-controversy clause).)",
+         {"VI-10"}),
+        ("Compare Cal. Const., art. VI, § 10 and article III, section 2, which limits what a "
+         "federal court may hear.", {"VI-10"}),
+        # A clause number is the federal Constitution's form.
+        ("(Cal. Const., art. I, § 9; art. I, § 10, cl. 1.)", {"I-9"}),
         # A description that names another source.
         ("(Cal. Const., art. XI, § 5, City Charter; art. III, § 4.)", {"XI-5"}),
         ("(Cal. Const., art. I, § 7 (equal protection under the federal clause); "
          "art. I, § 10.)", {"I-7"}),
         # The end of the sentence, or of the parenthetical.
         ("(Cal. Const., art. XI, § 5.) The board met under article III, section 2.", {"XI-5"}),
-        ("The city may (Cal. Const., art. XI, § 5), and article III, section 4 requires notice.",
+        ("The city may act (Cal. Const., art. XI, § 5), and see article III, section 4.",
          {"XI-5"}),
         # "Id." is never kept, though here it can only be California's.
         ("See Cal. Const., art. XIII, §§ 17-19, 28; id., art. XX, § 22; compare",
@@ -963,10 +1054,36 @@ def test_linking_words_carry_californias_name(text: str, expected: set[str]) -> 
         # An old number.
         ("(Cal. Const., art. XIII, § 8, formerly art. XXVIII.)", {"XIII-8"}),
         ("(Cal. Const., art. XI, § 5; art. XIII, § 42, now art. XVI, § 17.)", {"XI-5", "XVI-17"}),
+        # No section number: "article III" opens the sentence's own clause.
+        ("In contrast to Cal. Const., art. VI, § 10, article III confines the federal courts to "
+         "cases and controversies.", {"VI-10"}),
+        ("Standing differs under Cal. Const., art. VI, § 10 and article III.", {"VI-10"}),
+        ("It rests on Cal. Const., art. VI, § 10 and, second, on article III.", {"VI-10"}),
+        ("It rests on Cal. Const., art. VI, § 10 and article III, second clause.", {"VI-10"}),
+        # Spelled out after a comma or a semicolon, it may do so even with one.
+        ("In contrast to Cal. Const., art. VI, § 10, article III, section 2, as the courts read "
+         "it, requires an injury.", {"VI-10"}),
+        ("The state rule is in Cal. Const., art. VI, § 10; article III, section 2, as the courts "
+         "read it, requires an injury.", {"VI-10"}),
     ],
 )
 def test_a_list_stops_where_californias_name_does(text: str, expected: set[str]) -> None:
     assert articles(text) == expected
+
+
+@pytest.mark.parametrize("article", ["article III, section 2", "art. III, § 2, subd. (a)"])
+@pytest.mark.parametrize("verb", ["limits", "is", "required", "may reach", "cannot go"])
+def test_an_article_with_a_verb_of_its_own_is_not_in_the_list(article: str, verb: str) -> None:
+    text = f"California looks to Cal. Const., art. VI, § 10, and {article} {verb} no further."
+    assert articles(text) == {"VI-10"}
+
+
+@pytest.mark.parametrize(
+    "words", ["prohibit it", "to regulate", "in municipal affairs", "as amended", "which bar it"]
+)
+def test_words_that_may_follow_a_list(words: str) -> None:
+    text = f"the power given by Cal. Const., art. XI, § 5 and article XI, section 7 {words}"
+    assert articles(text) == {"XI-5", "XI-7"}
 
 
 @pytest.mark.parametrize(
@@ -981,8 +1098,16 @@ def test_a_list_stops_where_californias_name_does(text: str, expected: set[str])
         "Standing is not limited in the California Constitution as article III, section 2 "
         "limits it in federal court.",
         "No such clause appears in the California Constitution, as article III, section 2 does.",
+        # The subject of "is found in" may be anyone's provision.
         "The federal counterpart to this clause of the California Constitution is found in "
         "article I, section 10.",
+        "The case-or-controversy requirement missing from the California Constitution is found "
+        "in article III, section 2.",
+        # "The state Constitution" may be another state's.
+        "In Florida, by contrast, the state Constitution provides in article I, section 23 for a "
+        "right of privacy.",
+        "Florida recognizes a right of privacy. The state Constitution provides in article I, "
+        "section 23 that",
         "the contract clauses of the state (art. I, § 9) and federal (art. I, § 10) constitutions",
         "the federal and state Constitutions provide in article I, section 10",
         "the Washington State Constitution provides in article I, section 7",
@@ -1014,6 +1139,9 @@ def test_californias_name_nearby_is_not_enough(text: str) -> None:
         ("article III of the association's constitution and by-laws", set()),
         ("article III of the Constitution and By-Laws", set()),
         ("article III of the Constitution and Rules of the union", set()),
+        ("article V of the Constitution and Standing Rules of the Association", set()),
+        ("article V of the Constitution and Code of Ethics of the Association", set()),
+        ("article V of the Constitution or Code of Ethics", set()),
         ("article III of the Association's Constitution and Government Code section 3543.1",
          set()),
         ("article V of its constitution and the City Charter", set()),
