@@ -929,11 +929,49 @@ def test_a_slash_between_two_sections_is_not_a_fraction(text: str, section: str)
     assert [(r.law_code, r.section_num) for r in scan(text)][:1] == [("PEN", section)]
 
 
+def test_an_article_its_list_ties_to_california_is_still_marked_carried() -> None:
+    """`extract` stores this one (2026-12-26). `scan` found it before and still
+    says that the name was carried to it."""
+    got = scan("(Cal. Const., art. IV, § 17; art. XI, § 10 (a))")
+    assert [(r.law_code, r.article, r.section_num, r.attribution) for r in got] == [
+        ("CONS", "IV", "17", "named"), ("CONS", "XI", "10", "carried"),
+    ]
+
+
 # --- a footnote number printed against a section number (2026-11-14) ----------
 
 
 def test_a_decimal_footnote_shape_skips_the_anchor() -> None:
     assert scan("Penal Code section 1382.2 Petitioners contend the delay was improper.") == []
+
+
+@pytest.mark.parametrize(
+    "text,code,section",
+    [
+        ("Labor Code section 6404.5 Footnote No. 1 prohibits smoking", "LAB", "6404.5"),
+        ("Government Code Section 3543.1 Subdivision (b) provides in part", "GOV", "3543.1"),
+    ],
+)
+def test_a_decimal_section_that_cannot_end_in_a_footnote(
+    text: str, code: str, section: str
+) -> None:
+    """From a published opinion and a published letter (2026-12-26)."""
+    got = [(r.law_code, r.section_num, r.attribution) for r in scan(text)]
+    assert got == [(code, section, "named")]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The Penal Code is consistent in section 2 and section 7.4 Subdivision (a) of section 2 "
+        "contains the limit.",
+        "Penal Code Section 7.4 Subdivision (a) of section 2 contains the limit.",
+        "Penal Code section 7.4 Subdivision (a) contains the limit.",
+        "Penal Code section 7.4 Footnote 3 of the opinion says so.",
+    ],
+)
+def test_the_next_sentence_does_not_show_whose_digit_it_is(text: str) -> None:
+    assert "7.4" not in [r.section_num for r in scan(text)]
 
 
 def test_a_footnote_list_member_ends_the_list() -> None:

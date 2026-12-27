@@ -330,7 +330,9 @@ def _occurrences(
         # default note, carry-forward). This index stores only what the text
         # names; the corpus default is handled, range-guarded, in 1b. The one
         # inferred kind a caller may ask for is the document's own note, kept
-        # apart by its form. "Id." and carry-forward are never kept.
+        # apart by its form. "Id." and carry-forward are never kept. (An
+        # article that a list or a linking phrase ties to the California
+        # Constitution's name is, by `extra.find_constitution`'s own rules.)
         if c.attribution == "document_default":
             if (
                 declared_ok and c.law_code != "CONS"
