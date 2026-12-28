@@ -199,3 +199,61 @@ def test_current_cite_is_not_former() -> None:
     parsed = parse("Gov. Code § 7920.000")
     assert parsed.former is False
     assert not parsed.warnings
+
+
+# --- fractional sections (2026-12-28) ----------------------------------------
+# "Pen. Code, § 622½" used to resolve to § 622, at high confidence and with no
+# warning. Both sections are in force.
+
+
+@pytest.mark.parametrize(
+    "raw,code,section",
+    [
+        ("Pen. Code, § 622½", "PEN", "622½"),
+        ("Pen. Code, § 622 ½", "PEN", "622½"),
+        ("Pen. Code, § 622 1/2", "PEN", "622½"),
+        ("Penal Code section 622½", "PEN", "622½"),
+        ("Penal Code 622½", "PEN", "622½"),
+        ("Code Civ. Proc., § 349¾", "CCP", "349¾"),
+        ("Gov. Code, § 66499.20¼", "GOV", "66499.20¼"),
+        ("Ins. Code, § 1215.13 1/2", "INS", "1215.13½"),
+    ],
+)
+def test_a_fraction_is_part_of_the_section_number(raw: str, code: str, section: str) -> None:
+    parsed = parse(raw)
+    assert (parsed.law_code, parsed.section_num) == (code, section)
+    assert not parsed.warnings
+
+
+def test_a_fractional_section_keeps_its_subdivision() -> None:
+    parsed = parse("Pen. Code, § 622½, subd. (a)(1)")
+    assert (parsed.section_num, parsed.subsection_path) == ("622½", ["a", "1"])
+
+
+def test_a_former_fractional_section() -> None:
+    parsed = parse("former Code Civ. Proc., § 349½")
+    assert (parsed.section_num, parsed.former) == ("349½", True)
+
+
+def test_a_fractional_constitutional_section() -> None:
+    parsed = parse("Cal. Const., art. VI, § 4½")
+    assert (parsed.law_code, parsed.article, parsed.section_num) == ("CONS", "VI", "4½")
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "Pen. Code, § 6221/2",
+        "Pen. Code, § 622%",
+        "Pen. Code, § 622 2/3",
+        "Pen. Code, § 622½a",
+        "Const., art. VI, § 41/2",
+    ],
+)
+def test_a_fraction_that_cannot_be_read_is_refused(raw: str) -> None:
+    with pytest.raises(CitationParseError, match="fractional section"):
+        parse(raw)
+
+
+def test_a_slash_between_two_sections_is_still_the_first() -> None:
+    assert parse("Pen. Code, §§ 664/187").section_num == "664"
