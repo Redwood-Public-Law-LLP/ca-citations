@@ -214,6 +214,12 @@ def test_current_cite_is_not_former() -> None:
         ("Pen. Code, § 622 1/2", "PEN", "622½"),
         ("Penal Code section 622½", "PEN", "622½"),
         ("Penal Code 622½", "PEN", "622½"),
+        ("Penal Code 622 1/2", "PEN", "622½"),
+        ("CCP 349 3/4", "CCP", "349¾"),
+        ("Pen. Code, § 622  ½", "PEN", "622½"),
+        ("Pen. Code, § 622  1/2", "PEN", "622½"),
+        ("Pen. Code, § 622\r\n1/2", "PEN", "622½"),
+        ("Pen. Code, § 622 1\u20442", "PEN", "622½"),
         ("Code Civ. Proc., § 349¾", "CCP", "349¾"),
         ("Gov. Code, § 66499.20¼", "GOV", "66499.20¼"),
         ("Ins. Code, § 1215.13 1/2", "INS", "1215.13½"),
@@ -244,6 +250,9 @@ def test_a_fractional_constitutional_section() -> None:
     "raw",
     [
         "Pen. Code, § 6221/2",
+        "Penal Code 6221/2",
+        "Pen. Code, § 6221\u20442",
+        "Pen. Code, § 622⅓",
         "Pen. Code, § 622%",
         "Pen. Code, § 622 2/3",
         "Pen. Code, § 622½a",
@@ -255,5 +264,21 @@ def test_a_fraction_that_cannot_be_read_is_refused(raw: str) -> None:
         parse(raw)
 
 
-def test_a_slash_between_two_sections_is_still_the_first() -> None:
-    assert parse("Pen. Code, §§ 664/187").section_num == "664"
+@pytest.mark.parametrize(
+    "raw,section",
+    [
+        ("Pen. Code, §§ 664/187", "664"),
+        ("Pen. Code, §§ 664/4.5", "664"),
+        ("Pen. Code, § 187 1/2/2020", "187"),
+        ("Penal Code 187 3/4/20", "187"),
+    ],
+)
+def test_a_slash_that_is_not_a_fraction_changes_nothing(raw: str, section: str) -> None:
+    assert parse(raw).section_num == section
+
+
+def test_a_range_from_a_fractional_section_is_still_flagged() -> None:
+    for raw in ("Pen. Code, §§ 622½-625", "Pen. Code, §§ 622 1/2 to 625"):
+        parsed = parse(raw)
+        assert parsed.section_num == "622½"
+        assert any("range" in w.lower() for w in parsed.warnings)

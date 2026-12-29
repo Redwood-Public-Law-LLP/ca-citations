@@ -51,7 +51,7 @@ _SECTION_RE = re.compile(
 # Intentionally requires a word-boundary before the digits to avoid matching
 # inside the code name (e.g. "1872" in "Civil Code (1872)").
 _FALLBACK_RE = re.compile(
-    r"^(?P<code>.*?)\s+(?P<section_num>" + _SECTION_NUM + r")\s*(?P<rest>.*)$"
+    r"^(?P<code>.*?)\s+(?P<section_num>" + _SECTION_NUM + r")(?P<rest>.*)$"
 )
 
 # Subdivision label: parenthesized 1-2 letter alphabetic OR 1-3 digit numeric.
@@ -63,11 +63,14 @@ _LABEL_RE = re.compile(r"\(([A-Za-z]{1,2}|\d{1,3})\)")
 # § 622, and both are in force. "622½", "622 ½", and "622 1/2" all give "622½",
 # as the State's data writes it.
 _FRACTIONS = {"1/4": "¼", "1/2": "½", "3/4": "¾"}
-_FRACTION_RE = re.compile(r"\s?(?P<glyph>[¼½¾])(?!\w)|\s(?P<slash>1/4|1/2|3/4)(?![\w/])")
+_FRACTION_RE = re.compile(r"\s*(?P<glyph>[¼½¾])(?!\w)|\s+(?P<slash>1/4|1/2|3/4)(?![\w/])")
 # Something fraction-like that cannot be read with certainty: "6221/2" may be
 # 622½ or a slip for another section, and OCR reads "½" as "%". A slash before
-# a longer number is not a fraction ("§§ 664/187").
-_UNREADABLE_FRACTION_RE = re.compile(r"\s?(?:[¼-¾]|[1-3]/[2-4](?!\d))|%|/[2-4](?!\d)")
+# a longer number is not a fraction ("§§ 664/187"), nor is a date after the
+# section ("§ 187 1/2/2020"). No section uses "⅓" or the others like it.
+_UNREADABLE_FRACTION_RE = re.compile(
+    r"\s*(?:[¼-¾⅐-⅞]|[1-3]/[2-4](?!/?\d))|%|/[2-4](?!\.?\d)"
+)
 
 # Detect range markers we should warn about even though we only resolve the
 # first. A plural marker alone is NOT enough: "§§ 1714, 1715" is a list, not a
@@ -76,7 +79,7 @@ _UNREADABLE_FRACTION_RE = re.compile(r"\s?(?:[¼-¾]|[1-3]/[2-4](?!\d))|%|/[2-4]
 # between two numbers is required.
 _RANGE_HINT_RE = re.compile(
     r"(?:§§|\b(?:sections?|secs?\.))\s*\d[\d.]*[A-Za-z]{0,2}"
-    r"\s*(?:\bto\b|\bthrough\b|–|—|-)\s*\d",
+    r"(?:\s*[¼½¾]|\s+[13][/\u2044][24])?\s*(?:\bto\b|\bthrough\b|–|—|-)\s*\d",
     re.IGNORECASE,
 )
 
@@ -123,6 +126,8 @@ class CitationParseError(ValueError):
 
 def _take_fraction(section_num: str, rest: str, raw: str) -> tuple[str, str]:
     """Move a fraction at the start of `rest` onto the section number."""
+    # U+2044, the fraction slash: Unicode normalization turns "½" into "1⁄2".
+    rest = rest.replace("\u2044", "/")
     m = _FRACTION_RE.match(rest)
     if m and section_num[-1].isdigit():
         return section_num + (m["glyph"] or _FRACTIONS[m["slash"]]), rest[m.end():]

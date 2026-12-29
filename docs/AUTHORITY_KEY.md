@@ -153,5 +153,5 @@ raises `version`.
   `authority_key` reads that form. Changing `extract` would alter stored
   indexes, so it is left alone.
 - `ParsedCitation.article` is null for a code. `authority_key` accepts null.
-- `parse` reads "Pen. Code, § 622½" as section 622, without a warning. `scan`
-  and `extract` skip it.
+- `scan` and `extract` skip a section with a fraction, such as "Pen. Code,
+  § 622½", so it is missing from what they return. `parse` reads it.
