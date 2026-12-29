@@ -49,6 +49,7 @@
   "rejected": [
     {"name": "code name instead of abbreviation", "law_code": "Government Code", "section_num": "65000", "article": null},
     {"name": "wrong abbreviation for the Constitution", "law_code": "CONST", "section_num": "6", "article": "XIII D"},
+    {"name": "a record with no key", "law_code": null, "section_num": null, "article": null},
     {"name": "Constitution without an article", "law_code": "CONS", "section_num": "6", "article": null},
     {"name": "two different articles", "law_code": "CONS", "section_num": "XIII D-6", "article": "XIII C"},
     {"name": "code without a section", "law_code": "GOV", "section_num": "", "article": null},

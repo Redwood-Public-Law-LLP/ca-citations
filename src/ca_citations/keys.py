@@ -57,7 +57,9 @@ def authority_key(
     Raises ValueError for anything that is not a well-formed key, rather than
     guessing. Accepts its own output unchanged.
     """
-    for value in (law_code, section_num, article):
+    if not isinstance(law_code, str):
+        raise ValueError(f"not text: {law_code!r}")
+    for value in (section_num, article):
         if value is not None and not isinstance(value, str):
             raise ValueError(f"not text: {value!r}")
     code = law_code.strip()
