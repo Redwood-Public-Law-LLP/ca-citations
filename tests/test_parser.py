@@ -219,6 +219,8 @@ def test_current_cite_is_not_former() -> None:
         ("Pen. Code, § 622  ½", "PEN", "622½"),
         ("Pen. Code, § 622  1/2", "PEN", "622½"),
         ("Pen. Code, § 622\r\n1/2", "PEN", "622½"),
+        ("Penal Code 622\n1/2", "PEN", "622½"),
+        ("Penal Code 622\n½", "PEN", "622½"),
         ("Pen. Code, § 622 1\u20442", "PEN", "622½"),
         ("Code Civ. Proc., § 349¾", "CCP", "349¾"),
         ("Gov. Code, § 66499.20¼", "GOV", "66499.20¼"),
@@ -282,3 +284,9 @@ def test_a_range_from_a_fractional_section_is_still_flagged() -> None:
         parsed = parse(raw)
         assert parsed.section_num == "622½"
         assert any("range" in w.lower() for w in parsed.warnings)
+
+
+@pytest.mark.parametrize("raw", ["Penal Code 187\n(a)", "Penal Code 187\r\nsubd. (a)"])
+def test_a_line_break_after_the_number_does_not_lose_the_subdivision(raw: str) -> None:
+    parsed = parse(raw)
+    assert (parsed.section_num, parsed.subsection_path) == ("187", ["a"])

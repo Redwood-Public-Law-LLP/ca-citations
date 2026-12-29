@@ -51,7 +51,7 @@ _SECTION_RE = re.compile(
 # Intentionally requires a word-boundary before the digits to avoid matching
 # inside the code name (e.g. "1872" in "Civil Code (1872)").
 _FALLBACK_RE = re.compile(
-    r"^(?P<code>.*?)\s+(?P<section_num>" + _SECTION_NUM + r")(?P<rest>.*)$"
+    r"^(?P<code>.*?)\s+(?P<section_num>" + _SECTION_NUM + r")(?P<rest>\s*.*)$"
 )
 
 # Subdivision label: parenthesized 1-2 letter alphabetic OR 1-3 digit numeric.
