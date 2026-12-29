@@ -532,8 +532,14 @@ _OTHER_OWNER_NEARBY = re.compile(
 _NEARBY = 200
 # "under the state (art. I, § 9) and federal (art. I, § 10) constitutions".
 _FEDERAL_LABEL = re.compile(r"\b(?:federal|U\.\s?S\.)\s*\(\s*$")
-# "San Diego County Administrative Code article XVIII, section 340.15".
-_CODE_BEFORE = re.compile(r"\bCode,?\s+$")
+# The document that owns the article, written just before it: "San Diego County
+# Administrative Code article XVIII, section 340.15", "the Joint Powers
+# Agreement, article IV, section 3", "the MOU (art. IV, § 3)".
+_DOCUMENT_BEFORE = re.compile(
+    r"\b(?i:code|agreement|contract|lease|memorandum\s+of\s+understanding|MOU|JPA|compact"
+    r"|covenants|declaration|deed|indenture|ordinance|plan|policy|regulations|rules"
+    r"|treaty)[,:]?(?:\s+(?i:supra),?)?(?:\s+(?i:at|in|under))?\s*\(?\s*$"
+)
 # "Ohio has a constitutional provision (art. XVIII, § 3)".
 _OTHER_STATE = re.compile(
     r"\b(?:Alabama|Alaska|Arizona|Arkansas|Colorado|Connecticut|Delaware|Florida|Georgia"
@@ -568,6 +574,8 @@ def _is_a_california_article(article: str) -> bool:
     values = [_ROMAN_VALUE[ch] for ch in article]
     total = sum(-v if v < after else v for v, after in zip(values, [*values[1:], 0], strict=True))
     return total <= _LAST_ARTICLE
+
+
 # "section 5 of article XI": the section comes first.
 _SECTION_OF = re.compile(
     r"(?:\b[Ss]ection|\b[Ss]ec\.|§)\s*(?P<section>\d+(?:\.\d+)*)"
@@ -665,7 +673,7 @@ def _inferred_article(
         or ("." in section and _DECIMAL_THEN_SENTENCE.match(text, end))
         or _CLAIMED_AFTER.match(text, end)
         or _FEDERAL_LABEL.search(text, max(0, start - 20), start)
-        or _CODE_BEFORE.search(text, max(0, start - 20), start)
+        or _DOCUMENT_BEFORE.search(text, max(0, start - 60), start)
         or _OTHER_STATE.search(text, max(0, start - _NEARBY), start)
         or _OLD_NUMBER_NEARBY.search(
             text, max(0, start - _OLD_NUMBER_REACH), end + _OLD_NUMBER_REACH
@@ -726,8 +734,9 @@ def find_constitution(text: str, *, document_names_it: bool = False) -> list[Ext
             if link:
                 list_is_old = _called_former(text, link.start())
             elif not _carries_on_the_list(text, list_from, m.start(), m.end()):
-                inferred = _inferred_article(text, m, art, section, end)
-                if document_names_it and inferred:
+                if document_names_it and (
+                    inferred := _inferred_article(text, m, art, section, end)
+                ):
                     out.append(inferred)
                 continue
             if (

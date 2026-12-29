@@ -66,6 +66,8 @@ def test_the_name_may_be_in_another_field() -> None:
         "The association's bylaws were amended. Under article III, section 1, it",
         "The declaration of trust employs auditors (art. V, § 1).",
         "County Administrative Code article XVIII, section 340.15, under which",
+        "The Joint Powers Agreement, article IV, section 3, says",
+        "as the MOU (art. IV, § 3) requires",
         "The federal Constitution differs. By article I, section 8, Congress",
         "contract clauses of the federal (art. I, § 10) constitution",
         "Ohio has a constitutional provision (art. XVIII, § 3) which",
