@@ -84,6 +84,13 @@ Nothing here establishes that a provision exists, is current, or is good law.
 Verify against the official code text, and KeyCite before relying on any
 authority.
 
+## The shared key
+
+[`docs/AUTHORITY_KEY.md`](docs/AUTHORITY_KEY.md) is a draft standard for naming a
+code section, a constitutional provision, or an act the same way in every
+database. `ca_citations.keys.authority_key` implements it for provisions, and its
+test cases are a JSON file any project can copy.
+
 ## Develop
 
 ```bash
