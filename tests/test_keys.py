@@ -71,6 +71,13 @@ def test_no_two_acts_that_differ_share_a_key() -> None:
 def test_a_number_that_is_not_text_is_a_value_error() -> None:
     with pytest.raises(ValueError, match="not text"):
         authority_key("GOV", 65000)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="not text"):
+        authority_key("CONS", 0, "I")  # type: ignore[arg-type]
+
+
+def test_a_null_code_is_a_value_error() -> None:
+    with pytest.raises(ValueError, match="not text"):
+        authority_key(None, "6", "XIII D")  # type: ignore[arg-type]
 
 
 def test_an_article_printed_without_its_space_gives_one_key() -> None:
