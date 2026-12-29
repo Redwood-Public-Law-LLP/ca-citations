@@ -20,13 +20,31 @@
     {"name": "Constitution, joined field", "law_code": "CONS", "section_num": "XIII D-6", "article": null, "key": ["CONS", "6", "XIII D"]},
     {"name": "Constitution, joined decimal", "law_code": "CONS", "section_num": "III-3.5", "article": null, "key": ["CONS", "3.5", "III"]},
     {"name": "Constitution, whole article", "law_code": "CONS", "section_num": "", "article": "XIII D", "key": ["CONS", "", "XIII D"]},
-    {"name": "Constitution, whole article in a joined field", "law_code": "CONS", "section_num": "XIII D", "article": null, "key": ["CONS", "", "XIII D"]}
+    {"name": "Constitution, whole article in a joined field", "law_code": "CONS", "section_num": "XIII D", "article": null, "key": ["CONS", "", "XIII D"]},
+    {"name": "three decimals", "law_code": "EDC", "section_num": "25214.8.11.2.", "article": null, "key": ["EDC", "25214.8.11.2", ""]},
+    {"name": "space before the number", "law_code": "GOV", "section_num": " 31142.39.", "article": null, "key": ["GOV", "31142.39", ""]},
+    {"name": "period after the bracket", "law_code": "GOV", "section_num": "[65000].", "article": null, "key": ["GOV", "65000", ""]},
+    {"name": "Constitution, Sec.", "law_code": "CONS", "section_num": "Sec. 7.", "article": "XIII", "key": ["CONS", "7", "XIII"]},
+    {"name": "Constitution, Section", "law_code": "CONS", "section_num": "Section 1.", "article": "II", "key": ["CONS", "1", "II"]},
+    {"name": "Constitution, brackets around the label", "law_code": "CONS", "section_num": "[SEC. 24.]", "article": "I", "key": ["CONS", "24", "I"]},
+    {"name": "Constitution, fraction", "law_code": "CONS", "section_num": "SEC. 6½.", "article": "IX", "key": ["CONS", "6½", "IX"]},
+    {"name": "Constitution, article D without its space", "law_code": "CONS", "section_num": "6", "article": "XIIID", "key": ["CONS", "6", "XIII D"]},
+    {"name": "Constitution, article C without its space", "law_code": "CONS", "section_num": "2", "article": "XIIIC", "key": ["CONS", "2", "XIII C"]},
+    {"name": "Constitution, article A without its space", "law_code": "CONS", "section_num": "1", "article": "XIIIA", "key": ["CONS", "1", "XIII A"]},
+    {"name": "Constitution, lowercase article", "law_code": "CONS", "section_num": "6", "article": "xiii d", "key": ["CONS", "6", "XIII D"]},
+    {"name": "Constitution, joined field without its space", "law_code": "CONS", "section_num": "XIIID-6", "article": null, "key": ["CONS", "6", "XIII D"]},
+    {"name": "Constitution, lowercase joined field", "law_code": "CONS", "section_num": "xiii d-6", "article": null, "key": ["CONS", "6", "XIII D"]},
+    {"name": "Constitution, null section is the whole article", "law_code": "CONS", "section_num": null, "article": "XIII D", "key": ["CONS", "", "XIII D"]}
   ],
   "different": [
     {"name": "a suffix makes another section", "a": ["CCP", "1013", ""], "b": ["CCP", "1013a", ""]},
     {"name": "a fraction makes another section", "a": ["PEN", "622", ""], "b": ["PEN", "622½", ""]},
     {"name": "a decimal makes another section", "a": ["GOV", "65000", ""], "b": ["GOV", "65000.5", ""]},
-    {"name": "each article numbers its own sections", "a": ["CONS", "6", "III"], "b": ["CONS", "6", "XIII D"]}
+    {"name": "each article numbers its own sections", "a": ["CONS", "6", "III"], "b": ["CONS", "6", "XIII D"]},
+    {"name": "trailing zeros make another section", "a": ["GOV", "7920", ""], "b": ["GOV", "7920.000", ""]},
+    {"name": "a final zero makes another section", "a": ["GOV", "5473.1", ""], "b": ["GOV", "5473.10", ""]},
+    {"name": "case of a suffix makes another section", "a": ["RTC", "30459.2A", ""], "b": ["RTC", "30459.2a", ""]},
+    {"name": "a lettered article is not the article without the letter", "a": ["CONS", "1", "XIII"], "b": ["CONS", "1", "XIII A"]}
   ],
   "rejected": [
     {"name": "code name instead of abbreviation", "law_code": "Government Code", "section_num": "65000", "article": null},
@@ -36,8 +54,23 @@
     {"name": "code without a section", "law_code": "GOV", "section_num": "", "article": null},
     {"name": "heading instead of a section", "law_code": "BPC", "section_num": "Div. 2, Ch. 1, Art. 10 (heading)", "article": null},
     {"name": "range instead of a section", "law_code": "GOV", "section_num": "54950-54963", "article": null},
-    {"name": "subdivision in the section number", "law_code": "GOV", "section_num": "54953(a)", "article": null}
+    {"name": "subdivision in the section number", "law_code": "GOV", "section_num": "54953(a)", "article": null},
+    {"name": "a label with no number is not a whole article", "law_code": "CONS", "section_num": "SEC.", "article": "XIII D"},
+    {"name": "a period alone is not a whole article", "law_code": "CONS", "section_num": ".", "article": "XIII D"},
+    {"name": "empty brackets are not a whole article", "law_code": "CONS", "section_num": "[]", "article": "XIII D"},
+    {"name": "not a Roman numeral", "law_code": "CONS", "section_num": "6", "article": "IIII"},
+    {"name": "Roman numeral out of order", "law_code": "CONS", "section_num": "6", "article": "VX"},
+    {"name": "fraction written with a slash", "law_code": "PEN", "section_num": "622 1/2", "article": null},
+    {"name": "digits from another script", "law_code": "GOV", "section_num": "６５０００", "article": null}
   ],
+  "acts": {
+    "fields": ["chapter_year", "session_num", "chapter_kind", "chapter_num"],
+    "chapter_kinds": ["statute", "resolution"],
+    "different": [
+      {"name": "a statute and a resolution can share a chapter number", "a": ["2026", "0", "statute", "99"], "b": ["2026", "0", "resolution", "99"]},
+      {"name": "an extraordinary session numbers its own chapters", "a": ["1994", "0", "statute", "26"], "b": ["1994", "1", "statute", "26"]}
+    ]
+  },
   "actions": {
     "shared": ["added", "amended", "renumbered", "repealed"],
     "statutory_record": {

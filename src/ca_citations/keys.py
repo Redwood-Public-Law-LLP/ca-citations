@@ -20,12 +20,16 @@ from ca_citations.codes import _CANONICAL
 CONSTITUTION = "CONS"
 LAW_CODES: frozenset[str] = frozenset(e.law_code for e in _CANONICAL.values())
 
-_SECTION = re.compile(r"\d+(?:\.\d+)*[¼½¾]?[A-Za-z]{0,2}")
-_ARTICLE = re.compile(r"[IVXLCDM]+(?: [A-Z])?")
+# [0-9], not \d: Python's \d also matches digits from other scripts.
+_SECTION = re.compile(r"[0-9]+(?:\.[0-9]+)*[¼½¾]?[A-Za-z]{0,2}")
+# A Roman numeral from I to XXXIX, then a letter with or without a space. The
+# letters stop at H so that "XIIII" is not read as "XIII I". C and D are left
+# out of the numeral so that "XIIID" is "XIII D".
+_ARTICLE = re.compile(r"(?P<numeral>(?=[XVI])X{0,3}(?:IX|IV|V?I{0,3}))\s*(?P<letter>[A-H]?)")
 # "SEC. 6.", "SECTION 1.", "Sec. 7." in the State's constitutional rows.
 _SECTION_WORD = re.compile(r"^(?:section|sec\.)\s*", re.IGNORECASE)
 # "XIII D-6": article and section in one field. "XIII D" alone: a whole article.
-_JOINED = re.compile(r"(?P<article>[IVXLCDM]+(?: [A-Z])?)(?:-(?P<section>\d.*))?")
+_JOINED = re.compile(r"(?P<article>[IVX]+\s*[A-H]?)(?:-(?P<section>[0-9].*))?", re.IGNORECASE)
 
 
 class AuthorityKey(NamedTuple):
@@ -36,6 +40,14 @@ class AuthorityKey(NamedTuple):
     article: str
 
 
+def _article(raw: str) -> str:
+    """The article as the State writes it: "XIIID" and "xiii d" are "XIII D"."""
+    m = _ARTICLE.fullmatch(raw.strip().upper())
+    if m is None:
+        raise ValueError(f"not a constitutional article: {raw!r}")
+    return f"{m['numeral']} {m['letter']}".strip()
+
+
 def authority_key(
     law_code: str, section_num: str | None, article: str | None = None
 ) -> AuthorityKey:
@@ -44,30 +56,36 @@ def authority_key(
     Raises ValueError for anything that is not a well-formed key, rather than
     guessing. Accepts its own output unchanged.
     """
+    for value in (law_code, section_num or "", article or ""):
+        if not isinstance(value, str):
+            raise ValueError(f"not text: {value!r}")
     code = law_code.strip()
     if code not in LAW_CODES:
         raise ValueError(f"not a California law code: {law_code!r}")
 
     section = (section_num or "").strip()
-    if section.startswith("[") and section.endswith("]"):
-        section = section[1:-1].strip()
+    whole_article = not section
+    if section.startswith("[") and section.endswith(("]", "].")):
+        section = section.removesuffix(".")[1:-1].strip()
 
     art = ""
     if code == CONSTITUTION:
-        art = " ".join((article or "").split()).upper()
+        art = _article(article) if article and article.strip() else ""
         section = _SECTION_WORD.sub("", section)
         joined = _JOINED.fullmatch(section)
         if joined:
-            if art and art != joined["article"]:
+            named = _article(joined["article"])
+            if art and art != named:
                 raise ValueError(f"two articles: {article!r} and {section_num!r}")
-            art, section = joined["article"], joined["section"] or ""
-        if not _ARTICLE.fullmatch(art):
+            art, section = named, joined["section"] or ""
+            whole_article = not section
+        if not art:
             raise ValueError(f"a constitutional provision needs its article: {article!r}")
     # For a code, `article` is a heading the section sits under, not part of
     # its identity, so it is dropped.
 
     section = section.removesuffix(".")
-    if not section and code == CONSTITUTION:
+    if whole_article and code == CONSTITUTION:
         return AuthorityKey(code, "", art)
     if not _SECTION.fullmatch(section):
         raise ValueError(f"not a section number: {section_num!r}")

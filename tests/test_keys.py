@@ -57,3 +57,23 @@ def test_parse_and_extract_agree_on_the_key(text: str) -> None:
 def test_every_printed_action_maps_to_a_shared_one_or_to_none() -> None:
     actions = CASES["actions"]
     assert set(actions["statutory_record"].values()) == {*actions["shared"], None}
+
+
+def test_no_two_acts_that_differ_share_a_key() -> None:
+    acts = CASES["acts"]
+    for case in acts["different"]:
+        assert case["a"] != case["b"], case["name"]
+        for act in (case["a"], case["b"]):
+            fields = dict(zip(acts["fields"], act, strict=True))
+            assert fields["chapter_kind"] in acts["chapter_kinds"]
+
+
+def test_a_number_that_is_not_text_is_a_value_error() -> None:
+    with pytest.raises(ValueError, match="not text"):
+        authority_key("GOV", 65000)  # type: ignore[arg-type]
+
+
+def test_an_article_printed_without_its_space_gives_one_key() -> None:
+    """`extract` returns both XIIID-6 and XIII D-6 for this."""
+    found = extract("Cal. Const., art. XIIID, § 6")
+    assert {authority_key(e.code, e.section) for e in found} == {("CONS", "6", "XIII D")}
