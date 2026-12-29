@@ -27,7 +27,8 @@ _SECTION = re.compile(r"[0-9]+(?:\.[0-9]+)*[¼½¾]?[A-Za-z]{0,2}")
 # out of the numeral so that "XIIID" is "XIII D".
 _ARTICLE = re.compile(r"(?P<numeral>(?=[XVI])X{0,3}(?:IX|IV|V?I{0,3}))\s*(?P<letter>[A-H]?)")
 # "SEC. 6.", "SECTION 1.", "Sec. 7." in the State's constitutional rows.
-_SECTION_WORD = re.compile(r"^(?:section|sec\.)\s*", re.IGNORECASE)
+# Only before a number: "SEC. XIII D" is damaged, not a whole article.
+_SECTION_WORD = re.compile(r"^(?:section|sec\.)\s*(?=[0-9])", re.IGNORECASE)
 # "XIII D-6": article and section in one field. "XIII D" alone: a whole article.
 _JOINED = re.compile(r"(?P<article>[IVX]+\s*[A-H]?)(?:-(?P<section>[0-9].*))?", re.IGNORECASE)
 
@@ -56,8 +57,8 @@ def authority_key(
     Raises ValueError for anything that is not a well-formed key, rather than
     guessing. Accepts its own output unchanged.
     """
-    for value in (law_code, section_num or "", article or ""):
-        if not isinstance(value, str):
+    for value in (law_code, section_num, article):
+        if value is not None and not isinstance(value, str):
             raise ValueError(f"not text: {value!r}")
     code = law_code.strip()
     if code not in LAW_CODES:

@@ -56,10 +56,12 @@ A provision has three text fields, always used together:
 - **Regulations and other authority.** This package labels a California Code of
   Regulations citation `CCR-` and the title number; the rules here do not
   apply to it.
-
 - **Codes no longer in force under their old names,** such as the Agricultural
   Code. They have no abbreviation in the State's data. Keep the printed name in
-  another field and leave the key empty; do not assign a current code's.
+  another field and leave the key null; do not assign a current code's.
+
+A record with no key must not match anything. Store null in all of its key
+fields, not empty strings: two records with empty strings would match each other.
 
 ## 2. Acts
 
@@ -79,8 +81,13 @@ Stats. 1984, ch. 225 is `1984`, `0`, `statute`, `225`. All four fields are text.
   year: SB 48 of the 1993–94 First Extraordinary Session is `1994`, `1`,
   `statute`, `26`.
 - **Not covered:** an initiative, which has no chapter, and the Code Amendments of
-  1873–74, which have no single year. Leave the act fields empty and keep the
-  source's own words in another field.
+  1873–74, which have no single year. Leave the act fields null, as for a
+  provision with no key, and keep the source's own words in another field.
+- **A few acts share all four fields.** When a new Legislature convened in
+  December, its first resolution could take chapter 1 of a year that already had
+  one: chapter 1 of 2012 is both AJR 23 (2011–12) and SCR 1 (2013–14). The
+  State's data also gives two pairs of bills the same chapter. Where two acts
+  match, use `bill_id` to tell them apart.
 
 `bill_id` means only the Legislature's own identifier, such as
 `202520260AB123`. Put a printed designation such as `AB 123` in `bill_number`.
@@ -107,18 +114,21 @@ The printed Statutory Record's abbreviations map to these:
 | `RN` (at the old number) and `Ad (RN)` (at the new one) | one `renumbered` row |
 | `S` ("Supplemented") | none |
 
-- An entry with two actions, such as `R & Ad`, makes two rows, in the printed order.
+- An entry with two or more actions, such as `R & Ad`, makes a row for each, in
+  the printed order.
 - `from_article` is needed because a constitutional section can move between
   articles: article I, section 8 was section 18 of article XX. It is an empty
-  string for a code.
+  string for a code. Write `from_num` and `from_article` by the rules in part 1:
+  "Art. 20" is `XX`.
 - Join `RN` to `Ad (RN)` only where the act shows both numbers. Otherwise, make a
-  row for each and leave the unknown side empty: `from_num` for `Ad (RN)`, and
-  `section_num` for `RN`. A row with an empty `section_num` is not a whole
-  article and must not be matched on it.
+  row for each and leave the unknown side null: `from_num` for `Ad (RN)`, and
+  `section_num` for `RN`. In the Constitution, the article on that side is
+  unknown too. Use null for what is unknown: an empty `section_num` would mean a
+  whole article.
 - In `Am & RN`, the `amended` row takes the number the entry is printed under,
   which is the old one. The `renumbered` row connects the two.
-- A move from one code to another is two rows, `repealed` and `added`, unless the
-  source itself calls it something else.
+- A move from one code to another is two rows, `repealed` and `added`. If the
+  source calls it a renumbering, keep its words in another field.
 - Any other abbreviation has no shared action. Keep it as printed.
 - Say where each row came from. When two sources disagree, keep both.
 
