@@ -51,13 +51,26 @@ _SECTION_RE = re.compile(
 # Intentionally requires a word-boundary before the digits to avoid matching
 # inside the code name (e.g. "1872" in "Civil Code (1872)").
 _FALLBACK_RE = re.compile(
-    r"^(?P<code>.*?)\s+(?P<section_num>" + _SECTION_NUM + r")\s*(?P<rest>.*)$"
+    r"^(?P<code>.*?)\s+(?P<section_num>" + _SECTION_NUM + r")(?P<rest>\s*.*)$"
 )
 
 # Subdivision label: parenthesized 1-2 letter alphabetic OR 1-3 digit numeric.
 # Tight bounds on purpose — a parenthetical year like "(1872)" should NOT match
 # (4 digits), and free-text parentheticals like "(see also)" should NOT match.
 _LABEL_RE = re.compile(r"\(([A-Za-z]{1,2}|\d{1,3})\)")
+
+# A fraction after the section number is part of it: Pen. Code, § 622½ is not
+# § 622, and both are in force. "622½", "622 ½", and "622 1/2" all give "622½",
+# as the State's data writes it.
+_FRACTIONS = {"1/4": "¼", "1/2": "½", "3/4": "¾"}
+_FRACTION_RE = re.compile(r"\s*(?P<glyph>[¼½¾])(?!\w)|\s+(?P<slash>1/4|1/2|3/4)(?![\w/])")
+# Something fraction-like that cannot be read with certainty: "6221/2" may be
+# 622½ or a slip for another section, and OCR reads "½" as "%". A slash before
+# a longer number is not a fraction ("§§ 664/187"), nor is a date after the
+# section ("§ 187 1/2/2020"). No section uses "⅓" or the others like it.
+_UNREADABLE_FRACTION_RE = re.compile(
+    r"\s*(?:[¼-¾⅐-⅞]|[1-3]/[2-4](?!/?\d))|%|/[2-4](?!\.?\d)"
+)
 
 # Detect range markers we should warn about even though we only resolve the
 # first. A plural marker alone is NOT enough: "§§ 1714, 1715" is a list, not a
@@ -66,7 +79,7 @@ _LABEL_RE = re.compile(r"\(([A-Za-z]{1,2}|\d{1,3})\)")
 # between two numbers is required.
 _RANGE_HINT_RE = re.compile(
     r"(?:§§|\b(?:sections?|secs?\.))\s*\d[\d.]*[A-Za-z]{0,2}"
-    r"\s*(?:\bto\b|\bthrough\b|–|—|-)\s*\d",
+    r"(?:\s*[¼½¾]|\s+[13][/\u2044][24])?\s*(?:\bto\b|\bthrough\b|–|—|-)\s*\d",
     re.IGNORECASE,
 )
 
@@ -111,12 +124,28 @@ class CitationParseError(ValueError):
     """Raised when the input string cannot be parsed as a CA statutory citation."""
 
 
+def _take_fraction(section_num: str, rest: str, raw: str) -> tuple[str, str]:
+    """Move a fraction at the start of `rest` onto the section number."""
+    # U+2044, the fraction slash: Unicode normalization turns "½" into "1⁄2".
+    rest = rest.replace("\u2044", "/")
+    m = _FRACTION_RE.match(rest)
+    if m and section_num[-1].isdigit():
+        return section_num + (m["glyph"] or _FRACTIONS[m["slash"]]), rest[m.end():]
+    if _UNREADABLE_FRACTION_RE.match(rest):
+        raise CitationParseError(
+            f"cannot tell which fractional section is meant in: {raw!r}; "
+            "write it as '622½' or '622 1/2'"
+        )
+    return section_num, rest
+
+
 def parse(text: str) -> ParsedCitation:
     """Parse a citation string into a ParsedCitation.
 
     Raises CitationParseError if the string lacks a recognizable section
-    marker AND no fallback `<code-name> <digits>` pattern is found, or if
-    the code name cannot be resolved to a known California code.
+    marker AND no fallback `<code-name> <digits>` pattern is found, if the
+    code name cannot be resolved to a known California code, or if a fraction
+    after the section number cannot be read with certainty.
     """
     raw = text.strip()
     if not raw:
@@ -164,6 +193,8 @@ def parse(text: str) -> ParsedCitation:
         section_num = fallback.group("section_num")
         rest = fallback.group("rest")
         former = False
+
+    section_num, rest = _take_fraction(section_num, rest, raw)
 
     code_entry = resolve_code(code_raw)
     if code_entry is None:
@@ -224,7 +255,7 @@ def _parse_constitution(raw: str, warnings: list[str]) -> ParsedCitation:
         )
 
     section_num = section_match.group("section_num")
-    rest = after[section_match.end():]
+    section_num, rest = _take_fraction(section_num, after[section_match.end():], raw)
     subsection_path = _LABEL_RE.findall(rest)
 
     return ParsedCitation(

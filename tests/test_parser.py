@@ -199,3 +199,94 @@ def test_current_cite_is_not_former() -> None:
     parsed = parse("Gov. Code § 7920.000")
     assert parsed.former is False
     assert not parsed.warnings
+
+
+# --- fractional sections (2026-12-28) ----------------------------------------
+# "Pen. Code, § 622½" used to resolve to § 622, at high confidence and with no
+# warning. Both sections are in force.
+
+
+@pytest.mark.parametrize(
+    "raw,code,section",
+    [
+        ("Pen. Code, § 622½", "PEN", "622½"),
+        ("Pen. Code, § 622 ½", "PEN", "622½"),
+        ("Pen. Code, § 622 1/2", "PEN", "622½"),
+        ("Penal Code section 622½", "PEN", "622½"),
+        ("Penal Code 622½", "PEN", "622½"),
+        ("Penal Code 622 1/2", "PEN", "622½"),
+        ("CCP 349 3/4", "CCP", "349¾"),
+        ("Pen. Code, § 622  ½", "PEN", "622½"),
+        ("Pen. Code, § 622  1/2", "PEN", "622½"),
+        ("Pen. Code, § 622\r\n1/2", "PEN", "622½"),
+        ("Penal Code 622\n1/2", "PEN", "622½"),
+        ("Penal Code 622\n½", "PEN", "622½"),
+        ("Pen. Code, § 622 1\u20442", "PEN", "622½"),
+        ("Code Civ. Proc., § 349¾", "CCP", "349¾"),
+        ("Gov. Code, § 66499.20¼", "GOV", "66499.20¼"),
+        ("Ins. Code, § 1215.13 1/2", "INS", "1215.13½"),
+    ],
+)
+def test_a_fraction_is_part_of_the_section_number(raw: str, code: str, section: str) -> None:
+    parsed = parse(raw)
+    assert (parsed.law_code, parsed.section_num) == (code, section)
+    assert not parsed.warnings
+
+
+def test_a_fractional_section_keeps_its_subdivision() -> None:
+    parsed = parse("Pen. Code, § 622½, subd. (a)(1)")
+    assert (parsed.section_num, parsed.subsection_path) == ("622½", ["a", "1"])
+
+
+def test_a_former_fractional_section() -> None:
+    parsed = parse("former Code Civ. Proc., § 349½")
+    assert (parsed.section_num, parsed.former) == ("349½", True)
+
+
+def test_a_fractional_constitutional_section() -> None:
+    parsed = parse("Cal. Const., art. VI, § 4½")
+    assert (parsed.law_code, parsed.article, parsed.section_num) == ("CONS", "VI", "4½")
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "Pen. Code, § 6221/2",
+        "Penal Code 6221/2",
+        "Pen. Code, § 6221\u20442",
+        "Pen. Code, § 622⅓",
+        "Pen. Code, § 622%",
+        "Pen. Code, § 622 2/3",
+        "Pen. Code, § 622½a",
+        "Const., art. VI, § 41/2",
+    ],
+)
+def test_a_fraction_that_cannot_be_read_is_refused(raw: str) -> None:
+    with pytest.raises(CitationParseError, match="fractional section"):
+        parse(raw)
+
+
+@pytest.mark.parametrize(
+    "raw,section",
+    [
+        ("Pen. Code, §§ 664/187", "664"),
+        ("Pen. Code, §§ 664/4.5", "664"),
+        ("Pen. Code, § 187 1/2/2020", "187"),
+        ("Penal Code 187 3/4/20", "187"),
+    ],
+)
+def test_a_slash_that_is_not_a_fraction_changes_nothing(raw: str, section: str) -> None:
+    assert parse(raw).section_num == section
+
+
+def test_a_range_from_a_fractional_section_is_still_flagged() -> None:
+    for raw in ("Pen. Code, §§ 622½-625", "Pen. Code, §§ 622 1/2 to 625"):
+        parsed = parse(raw)
+        assert parsed.section_num == "622½"
+        assert any("range" in w.lower() for w in parsed.warnings)
+
+
+@pytest.mark.parametrize("raw", ["Penal Code 187\n(a)", "Penal Code 187\r\nsubd. (a)"])
+def test_a_line_break_after_the_number_does_not_lose_the_subdivision(raw: str) -> None:
+    parsed = parse(raw)
+    assert (parsed.section_num, parsed.subsection_path) == ("187", ["a"])
