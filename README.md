@@ -46,6 +46,16 @@ extract(opinion_text)                           # index rows, deduped on (code, 
   Known gaps: a federal statute cited bare ("the federal statute, section
   922(g)"), a lowercase "section" inside a quoted regulation, and another
   code's cite more than about 200 characters back.
+  With `include_bare_articles=True` it also keeps a bare "article XI, section
+  5" when the document cites an article of the California Constitution by name
+  somewhere. That is an inference too: `inferred_depth` counts it, and a
+  citation nothing names has the form `constitution-inferred`. It is declined
+  near another constitution, another state, a charter, or bylaws, and when the
+  text calls the number an old one. On 661 Attorney General opinions, 46 of the
+  56 rows it added in the half held back for checking were right (one reader).
+  Four of the ten wrong rows are now declined, by guards written from that
+  half, so its precision after them is not yet measured. Known gap: an old
+  number that nothing beside it calls old, as in a quotation from an old case.
 
 - **`case_cites`** finds full reporter citations to California opinions and
   gives each in California Style Manual form: the Official Reports (Cal.

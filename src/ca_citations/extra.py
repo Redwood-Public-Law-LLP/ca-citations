@@ -515,6 +515,87 @@ _HAS_A_VERB = re.compile(
 )
 
 
+# Rule 5, only when the caller asks for it (`document_names_it`). An opinion on
+# California law names the Constitution once and then writes "article XI,
+# section 5". The name is elsewhere in the document, so this is an inference
+# and carries a form of its own. It is declined when anything nearby could own
+# the article instead: another constitution, a charter, or bylaws.
+CONSTITUTION_INFERRED = "constitution-inferred"
+_OTHER_OWNER_NEARBY = re.compile(
+    r"""\b(?i:charters?|by-?laws|declaration\s+of\s+trust|articles\s+of\s+incorporation)\b
+      | \b(?i:federal|United\s+States|U\.\s?S\.)\s+Const
+      | \bConst(?:\.|itution)\s+of\s+(?i:the\s+)?United\s+States\b
+      | \b(?!California\b|State\b|The\b|Our\b|This\b|Said\b|Present\b|Former\b|Under\b|See\b)
+        [A-Z][a-z]+\s+(?:State\s+)?Constitution\b""",
+    re.VERBOSE,
+)
+_NEARBY = 200
+# "under the state (art. I, § 9) and federal (art. I, § 10) constitutions".
+_FEDERAL_LABEL = re.compile(r"\b(?:federal|U\.\s?S\.)\s*\(\s*$")
+# "San Diego County Administrative Code article XVIII, section 340.15".
+_CODE_BEFORE = re.compile(r"\bCode,?\s+$")
+# "Ohio has a constitutional provision (art. XVIII, § 3)".
+_OTHER_STATE = re.compile(
+    r"\b(?:Alabama|Alaska|Arizona|Arkansas|Colorado|Connecticut|Delaware|Florida|Georgia"
+    r"|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland"
+    r"|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada"
+    r"|New\s+(?:Hampshire|Jersey|Mexico|York)|(?:North|South)\s+(?:Carolina|Dakota)|Ohio"
+    r"|Oklahoma|Oregon|Pennsylvania|Rhode\s+Island|Tennessee|Texas|Utah|Vermont|Virginia"
+    r"|Washington|Wisconsin|Wyoming)\b"
+)
+# An old number, in words other than "former" and "then": "originally, it was in
+# article IV, section 31", "the predecessor provision, art. XI, § 5".
+_OLD_NUMBER_NEARBY = re.compile(
+    r"\b(?:original(?:ly)?|initially|predecessor|replac(?:ed|ing)|supersed(?:ed|ing)"
+    r"|renumbered|redesignated|between\s+1[89]\d\d\s+and|(?:in|of)\s+18\d\d\s+as|as\s+adopted"
+    r"|(?:Const\.|Constitution)\s+of\s+1[89]\d\d|1[89]\d\d\s+Constitution)\b",
+    re.IGNORECASE,
+)
+_OLD_NUMBER_REACH = 100
+# "section 18.15 Accordingly": section 18 and footnote 15.
+_DECIMAL_THEN_SENTENCE = re.compile(r"\s+[A-Z][a-z]")
+# A document that cites its own subject's articles this way ("Bylaws, art. III")
+# may cite them bare as well, at any distance.
+_NUMBERS_ANOTHER_DOCUMENT = re.compile(
+    r"\b(?i:charter|by-?laws),?\s+(?:supra,?\s+)?(?:in\s+)?(?:arts?\.|article\s)"
+)
+_ROMAN_VALUE = {"I": 1, "V": 5, "X": 10, "L": 50}
+_LAST_ARTICLE = 35
+
+
+def _is_a_california_article(article: str) -> bool:
+    """A numeral the California Constitution could have: "XL" is a misread "XI"."""
+    values = [_ROMAN_VALUE[ch] for ch in article]
+    total = sum(-v if v < after else v for v, after in zip(values, [*values[1:], 0], strict=True))
+    return total <= _LAST_ARTICLE
+# "section 5 of article XI": the section comes first.
+_SECTION_OF = re.compile(
+    r"(?:\b[Ss]ection|\b[Ss]ec\.|§)\s*(?P<section>\d+(?:\.\d+)*)"
+    r"(?:\s*,?\s*(?:subdivision|subd\.)?\s*(?:\(\w{1,3}\))+)?\s*,?\s+of\s+$"
+)
+
+
+def _another_owner_nearby(text: str, start: int, end: int) -> bool:
+    return _OTHER_OWNER_NEARBY.search(
+        text, max(0, start - _NEARBY), min(len(text), end + _NEARBY)
+    ) is not None
+
+
+def names_a_california_article(text: str) -> bool:
+    """Does the text cite some article of the California Constitution by name?
+
+    (A caller with several text fields should ask about all of them.)"""
+    return any(
+        _constitution_named(text, m.start(), m.end()) == "california"
+        for m in _CONST.finditer(text)
+    )
+
+
+def numbers_another_documents_articles(text: str) -> bool:
+    """Does the text cite a charter's or bylaws' own articles by number?"""
+    return _NUMBERS_ANOTHER_DOCUMENT.search(text) is not None
+
+
 def _whose(text: str, name: re.Match[str]) -> str:
     """Whose "Constitution" is `name`? 'federal', 'california', or 'unsaid':
     "the Constitution" alone, or a name this module does not know."""
@@ -568,8 +649,47 @@ def _called_former(text: str, at: int) -> bool:
     return _CALLED_FORMER.search(text, max(0, at - 70), at) is not None
 
 
-def find_constitution(text: str) -> list[ExtraCite]:
+def _inferred_article(
+    text: str, m: re.Match[str], article: str, section: str | None, end: int
+) -> ExtraCite | None:
+    """Rule 5: the bare article at `m`, if it names a section and nothing nearby
+    could own it."""
+    start = m.start()
+    if section is None:
+        before = _SECTION_OF.search(text, max(0, start - 60), start)
+        if before is None:
+            return None
+        section, start = before["section"], before.start()
+    if (
+        not _is_a_california_article(article)
+        or ("." in section and _DECIMAL_THEN_SENTENCE.match(text, end))
+        or _CLAIMED_AFTER.match(text, end)
+        or _FEDERAL_LABEL.search(text, max(0, start - 20), start)
+        or _CODE_BEFORE.search(text, max(0, start - 20), start)
+        or _OTHER_STATE.search(text, max(0, start - _NEARBY), start)
+        or _OLD_NUMBER_NEARBY.search(
+            text, max(0, start - _OLD_NUMBER_REACH), end + _OLD_NUMBER_REACH
+        )
+        or _called_former(text, start)
+        or _called_former(text, m.start())
+        or _NUMBERED_ANEW.match(text, end)
+        or _another_owner_nearby(text, start, end)
+    ):
+        return None
+    return ExtraCite(
+        code="CONS", section=f"{article}-{section}", form=CONSTITUTION_INFERRED,
+        verifiable=True, raw=text[start:end].strip(), start=start, end=end,
+    )
+
+
+def find_constitution(text: str, *, document_names_it: bool = False) -> list[ExtraCite]:
     """California Constitution articles, with a section where one is given.
+
+    `document_names_it` turns on rule 5: the caller has found an article of the
+    California Constitution cited by name in this document
+    (`names_a_california_article`), so a bare "article XI, section 5" is kept
+    too, under the form `CONSTITUTION_INFERRED`, unless something nearby could
+    own it.
 
     Stored under code **'CONS'**, matching the scanner's `law_code` for the
     California Constitution. An earlier draft used 'CONST' and produced two
@@ -606,6 +726,9 @@ def find_constitution(text: str) -> list[ExtraCite]:
             if link:
                 list_is_old = _called_former(text, link.start())
             elif not _carries_on_the_list(text, list_from, m.start(), m.end()):
+                inferred = _inferred_article(text, m, art, section, end)
+                if document_names_it and inferred:
+                    out.append(inferred)
                 continue
             if (
                 not _NAMES_A_SECTION.match(text, m.end("article"))

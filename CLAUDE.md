@@ -11,12 +11,16 @@ change to a published contract.
    with a test, rather than patching around it downstream.
 2. **Precision beats recall for anything persisted.** `scan` may infer; every
    inference is visible in `attribution` and `warnings`. `extract` stores only
-   what the text names, with one opt-in exception (decided 2026-12-06):
+   what the text names, with two opt-in exceptions. The first (decided 2026-12-06):
    `include_declared=True` also keeps a bare section whose code comes from the
    document's own "further statutory references are to the X Code" note,
    counted in `declared_depth` and, when nothing names the code, given a form
    ending in `-declared`. A bare cite that something nearby could own instead
-   is declined, never re-attributed. "Id." and carry-forward are never kept.
+   is declined, never re-attributed. The second (decided 2026-12-28):
+   `include_bare_articles=True` also keeps a bare "article XI, section 5" when
+   the document cites an article of the California Constitution by name and
+   nothing nearby could own it, counted in `inferred_depth` and, when nothing
+   names it, given the form `constitution-inferred`. "Id." and carry-forward are never kept.
 3. **A range cites its first section** (decided 2026-11-07): one citation with
    `range_end` set, never the endpoint as its own cite.
 4. **"Former" is never the current section.** `scan` sets `former=True`;
