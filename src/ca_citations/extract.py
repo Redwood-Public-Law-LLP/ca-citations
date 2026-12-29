@@ -248,6 +248,11 @@ class ExtractedCite:
     # statutory references are to the X Code" note. Always 0 unless the caller
     # asked for `include_declared`.
     declared_depth: int = 0
+    # How many of `depth` are a bare "article XI, section 5" given to the
+    # California Constitution because the document names it elsewhere. Always 0
+    # unless the caller asked for `include_bare_articles`. When it equals
+    # `depth`, the form is 'constitution-inferred'.
+    inferred_depth: int = 0
 
     @property
     def declared_only(self) -> bool:
@@ -267,6 +272,7 @@ def _occurrences(
     default_code: str | None = None,
     default_range: tuple[int, int] | None = None,
     include_declared: bool = False,
+    include_bare_articles: bool = False,
 ) -> list[_Occurrence]:
     """Every citation occurrence in one text field, in no particular order.
 
@@ -276,6 +282,9 @@ def _occurrences(
 
     `include_declared`: see `extract`. A section whose code comes from the
     document's own note carries a '-declared' form suffix.
+
+    `include_bare_articles`: `extract` has already decided that the document as
+    a whole allows it (see there).
     """
     out: list[_Occurrence] = []
 
@@ -330,7 +339,9 @@ def _occurrences(
         # default note, carry-forward). This index stores only what the text
         # names; the corpus default is handled, range-guarded, in 1b. The one
         # inferred kind a caller may ask for is the document's own note, kept
-        # apart by its form. "Id." and carry-forward are never kept.
+        # apart by its form. "Id." and carry-forward are never kept. (An
+        # article that a list or a linking phrase ties to the California
+        # Constitution's name is, by `extra.find_constitution`'s own rules.)
         if c.attribution == "document_default":
             if (
                 declared_ok and c.law_code != "CONS"
@@ -386,7 +397,7 @@ def _occurrences(
         *extra.find_section_lists(text),
         *extra.find_ranges(text),
         *extra.find_commencing(text),
-        *extra.find_constitution(text),
+        *extra.find_constitution(text, document_names_it=include_bare_articles),
         *extra.find_ccr(text),
     )
     for e in named:
@@ -443,7 +454,7 @@ def _merge_overlapping(spans: list[_Occurrence]) -> list[_Occurrence]:
         if kept and occ.start < kept[-1].end:
             # The same words seen twice. If one sighting names the code and the
             # other inferred it, the words name it.
-            if _is_declared(kept[-1]) and not _is_declared(occ):
+            if _is_inferred(kept[-1]) and not _is_inferred(occ):
                 kept[-1] = occ
             continue
         kept.append(occ)
@@ -452,6 +463,11 @@ def _merge_overlapping(spans: list[_Occurrence]) -> list[_Occurrence]:
 
 def _is_declared(occ: _Occurrence) -> bool:
     return occ.form.endswith("-declared")
+
+
+def _is_inferred(occ: _Occurrence) -> bool:
+    """Did either opt-in inference supply this one, not words beside it?"""
+    return _is_declared(occ) or occ.form == extra.CONSTITUTION_INFERRED
 
 
 def _section_in_range(section: str, rng: tuple[int, int]) -> bool:
@@ -466,6 +482,7 @@ def extract(
     default_code: str | None = None,
     default_range: tuple[int, int] | None = None,
     include_declared: bool = False,
+    include_bare_articles: bool = False,
 ) -> list[ExtractedCite]:
     """Extract every citation from one or more text fields.
 
@@ -518,6 +535,21 @@ def extract(
     note from somewhere else. These cost recall on purpose.
 
     Not to be combined with `default_code`: that raises `ValueError`.
+
+    `include_bare_articles` -- off unless asked for. An opinion often names the
+    California Constitution once and then writes "article XI, section 5". When
+    set, such a cite is kept if the document cites some article of the
+    California Constitution by name, in any field. This too is an inference:
+    `inferred_depth` counts it, and a citation nothing names has the form
+    'constitution-inferred'.
+
+    It is declined when the article names no section; when another constitution,
+    another state, a charter, or bylaws is mentioned within a couple of hundred
+    characters, or the document cites a charter's or bylaws' articles by number
+    anywhere; and when the words around it call the number an old one ("former,"
+    "then," "originally," "predecessor"). An old number with no such word beside
+    it, as in a quotation from an old case, still gets through: on 661 public
+    advisory opinions that was most of what the rule got wrong.
     """
     if (default_code is None) != (default_range is None):
         raise ValueError("default_code and default_range must be given together")
@@ -527,12 +559,19 @@ def extract(
         # both stored one cite under two codes.
         raise ValueError("include_declared cannot be combined with default_code")
 
+    fields = [t for t in texts if t]
+    bare_articles_ok = (
+        include_bare_articles
+        and any(extra.names_a_california_article(t) for t in fields)
+        and not any(extra.numbers_another_documents_articles(t) for t in fields)
+    )
+
     per_key: dict[tuple[str, str], list[_Occurrence]] = {}
     for field_no, text in enumerate(texts):
         if not text:
             continue
         for occ in _occurrences(
-            text, field_no, default_code, default_range, include_declared
+            text, field_no, default_code, default_range, include_declared, bare_articles_ok
         ):
             per_key.setdefault((occ.code, occ.section), []).append(occ)
 
@@ -549,7 +588,7 @@ def extract(
         # A citation the text names anywhere is described by that naming; the
         # declared form and raw are used only when nothing else exists.
         declared_depth = sum(1 for o in merged if _is_declared(o))
-        first = next((o for o in merged if not _is_declared(o)), merged[0])
+        first = next((o for o in merged if not _is_inferred(o)), merged[0])
         quote = next(
             (q for q in (context.find_quote(o.text, o.end) for o in merged) if q), None
         )
@@ -563,6 +602,9 @@ def extract(
                 verifiable=first.verifiable, raw=first.raw,
                 depth=len(merged), quote=quote, parenthetical=paren,
                 declared_depth=declared_depth,
+                inferred_depth=sum(
+                    1 for o in merged if o.form == extra.CONSTITUTION_INFERRED
+                ),
             )
         )
     return out

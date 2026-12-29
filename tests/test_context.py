@@ -263,6 +263,9 @@ def test_nothing_produces_a_treatment_label() -> None:
         # document's own note. It says where the code came from, not what the
         # document thinks of the authority.
         "declared_depth",
+        # Likewise: how many are a bare article that the document's own naming
+        # of the California Constitution supplied.
+        "inferred_depth",
     }
     # And each carries source text or a count, nothing derived.
     assert cite.depth == 1
