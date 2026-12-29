@@ -523,6 +523,8 @@ _HAS_A_VERB = re.compile(
 CONSTITUTION_INFERRED = "constitution-inferred"
 _OTHER_OWNER_NEARBY = re.compile(
     r"""\b(?i:charters?|by-?laws|declaration\s+of\s+trust|articles\s+of\s+incorporation)\b
+      | \b(?i:joint\s+(?:exercise\s+of\s+)?powers\s+agreements?|JPAs?|MO[UA]s?
+          |memorand(?:um|a)\s+of\s+(?:understanding|agreement))\b
       | \b(?i:federal|United\s+States|U\.\s?S\.)\s+Const
       | \bConst(?:\.|itution)\s+of\s+(?i:the\s+)?United\s+States\b
       | \b(?!California\b|State\b|The\b|Our\b|This\b|Said\b|Present\b|Former\b|Under\b|See\b)
@@ -532,13 +534,17 @@ _OTHER_OWNER_NEARBY = re.compile(
 _NEARBY = 200
 # "under the state (art. I, § 9) and federal (art. I, § 10) constitutions".
 _FEDERAL_LABEL = re.compile(r"\b(?:federal|U\.\s?S\.)\s*\(\s*$")
-# The document that owns the article, written just before it: "San Diego County
-# Administrative Code article XVIII, section 340.15", "the Joint Powers
-# Agreement, article IV, section 3", "the MOU (art. IV, § 3)".
+# Documents with articles of their own. Built on `_DOCUMENT_NOUN`, the list the
+# rules use for a document named AFTER an article, so a document is known on
+# both sides or neither. The two were separate lists once, and "the Joint Powers
+# Agreement, article IV, section 3" got through on the side that lacked it.
+_JOINT_POWERS = (
+    r"(?:joint\s+(?:exercise\s+of\s+)?powers\s+(?:agreements?|authority\s+agreements?)|JPAs?"
+    r"|MO[UA]s?|memorand(?:um|a)\s+of\s+(?:understanding|agreement))\b"
+)
+_ANY_DOCUMENT = rf"\b(?:{_JOINT_POWERS}|(?:deed|indenture|lease|trust)\b|{_DOCUMENT_NOUN})"
 _DOCUMENT_BEFORE = re.compile(
-    r"\b(?i:code|agreement|contract|lease|memorandum\s+of\s+understanding|MOU|JPA|compact"
-    r"|covenants|declaration|deed|indenture|ordinance|plan|policy|regulations|rules"
-    r"|treaty)[,:]?(?:\s+(?i:supra),?)?(?:\s+(?i:at|in|under))?\s*\(?\s*$"
+    rf"{_ANY_DOCUMENT}[,:]?(?:\s+supra,?)?(?:\s+(?:at|in|under))?\s*\(?\s*$", re.IGNORECASE
 )
 # "Ohio has a constitutional provision (art. XVIII, § 3)".
 _OTHER_STATE = re.compile(
@@ -560,10 +566,17 @@ _OLD_NUMBER_NEARBY = re.compile(
 _OLD_NUMBER_REACH = 100
 # "section 18.15 Accordingly": section 18 and footnote 15.
 _DECIMAL_THEN_SENTENCE = re.compile(r"\s+[A-Z][a-z]")
-# A document that cites its own subject's articles this way ("Bylaws, art. III")
-# may cite them bare as well, at any distance.
+# A document that cites its own subject's articles this way ("Bylaws, art. III",
+# "the Agreement, article II", "article II of the lease") may cite them bare as
+# well, at any distance. Not a code: "Government Code article" is a heading.
 _NUMBERS_ANOTHER_DOCUMENT = re.compile(
-    r"\b(?i:charter|by-?laws),?\s+(?:supra,?\s+)?(?:in\s+)?(?:arts?\.|article\s)"
+    rf"""\b(?i:charter|by-?laws),?\s+(?:supra,?\s+)?(?:in\s+)?(?:arts?\.|article\s)
+      | (?!(?i:code|act|rules|regulations)\b)(?i:{_ANY_DOCUMENT}),?\s+
+        (?:supra,?\s+)?(?:in\s+)?(?i:arts?\.|articles?)\s+[IVXL]+\b
+      | \b(?i:arts?\.|articles?)\s+[IVXL]+(?:,?\s+(?i:section|sec\.|§)\s*[\d.]+)?
+        \s+of\s+(?i:the|this|that|said)\s+(?:[\w'’.-]+\s+){{0,3}}?
+        (?i:{_JOINT_POWERS}|(?:agreement|contract|lease|deed|indenture|compact|charter|by-?laws)\b)""",
+    re.VERBOSE,
 )
 _ROMAN_VALUE = {"I": 1, "V": 5, "X": 10, "L": 50}
 _LAST_ARTICLE = 35
@@ -600,7 +613,8 @@ def names_a_california_article(text: str) -> bool:
 
 
 def numbers_another_documents_articles(text: str) -> bool:
-    """Does the text cite a charter's or bylaws' own articles by number?"""
+    """Does the text cite some other document's own articles by number: a
+    charter's, bylaws', an agreement's?"""
     return _NUMBERS_ANOTHER_DOCUMENT.search(text) is not None
 
 
