@@ -50,8 +50,10 @@ from ca_citations.codes import resolve_code
 from ca_citations.reporter import REPORTER_RX, is_known
 from ca_citations.scanner import (
     _FRACTION_AFTER_RE,
+    OTHER_STATE_NAME,
     _walk_backward_for_code,
     footnote_against_number,
+    is_anothers_constitution,
     is_federal_constitution,
     not_a_california_number,
 )
@@ -550,14 +552,7 @@ _DOCUMENT_BEFORE = re.compile(
     rf"{_ANY_DOCUMENT}[,:]?(?:\s+supra,?)?(?:\s+(?:at|in|under))?\s*\(?\s*$", re.IGNORECASE
 )
 # "Ohio has a constitutional provision (art. XVIII, § 3)".
-_OTHER_STATE = re.compile(
-    r"\b(?:Alabama|Alaska|Arizona|Arkansas|Colorado|Connecticut|Delaware|Florida|Georgia"
-    r"|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland"
-    r"|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada"
-    r"|New\s+(?:Hampshire|Jersey|Mexico|York)|(?:North|South)\s+(?:Carolina|Dakota)|Ohio"
-    r"|Oklahoma|Oregon|Pennsylvania|Rhode\s+Island|Tennessee|Texas|Utah|Vermont|Virginia"
-    r"|Washington|Wisconsin|Wyoming)\b"
-)
+_OTHER_STATE = re.compile(OTHER_STATE_NAME)
 # An old number, in words other than "former" and "then": "originally, it was in
 # article IV, section 31", "the predecessor provision, art. XI, § 5".
 _OLD_NUMBER_NEARBY = re.compile(
@@ -622,10 +617,13 @@ def numbers_another_documents_articles(text: str) -> bool:
 
 
 def _whose(text: str, name: re.Match[str]) -> str:
-    """Whose "Constitution" is `name`? 'federal', 'california', or 'unsaid':
-    "the Constitution" alone, or a name this module does not know."""
+    """Whose "Constitution" is `name`? 'federal', 'california', 'other' (another
+    state's or a body's own), or 'unsaid': "the Constitution" alone, or a name
+    this module does not know."""
     if is_federal_constitution(text, name.start(), name.end()):
         return "federal"
+    if is_anothers_constitution(text, name.start(), name.end()):
+        return "other"
     near = _CALIFORNIA_NAME_RE.finditer(text, max(0, name.start() - 30), name.end() + 30)
     return "california" if any(n.start() <= name.start() < n.end() for n in near) else "unsaid"
 
@@ -742,7 +740,7 @@ def find_constitution(text: str, *, document_names_it: bool = False) -> list[Ext
             # section 17.6: keep the article, not the section.
             section, end = None, m.end("article")
         named = _constitution_named(text, m.start(), end)
-        if named == "federal" or _OTHER_DOCUMENT.match(text, end):
+        if named in ("federal", "other") or _OTHER_DOCUMENT.match(text, end):
             continue
         if named is None and " " not in art:
             # A bare "article VI": California's only if a linking phrase or a
