@@ -216,9 +216,12 @@ _ROMAN = r"[IVXL]+(?:\s*[A-D])?"
 # 2. A trailing \b after the numeral. Without it, "article. It is not the
 #    intent" yields "I" from "It". With it, the numeral must end at a real
 #    word boundary, so "If"/"It"/"In" can no longer contribute an "I".
+#
+# "Article" may be capitalized, as at the start of a sentence, and so may
+# "Section". The numeral must be capitals.
 _CONST = re.compile(
-    rf"\b(?:article\s+|arts?\.\s*)(?P<article>{_ROMAN})\b"
-    rf"(?:\s*,?\s*(?:§+|sec(?:tion)?s?\.?)\s*(?P<section>\d+(?:\.\d+)*))?",
+    rf"\b(?:[Aa]rticle\s+|[Aa]rts?\.\s*)(?P<article>{_ROMAN})\b"
+    rf"(?:\s*,?\s*(?:§+|[Ss]ec(?:tion)?s?\.?)\s*(?P<section>\d+(?:\.\d+)*))?",
 )
 
 
@@ -659,7 +662,7 @@ def _carries_on_the_list(text: str, list_from: int | None, start: int, end: int)
         and start - list_from <= _LIST_REACH
         and _LIST_MATERIAL.fullmatch(text, list_from, start) is not None
         and not (
-            text.startswith("article", start)
+            text.startswith(("article", "Article"), start)
             and text[list_from:start].rstrip().endswith((",", ";"))
         )
         and _HAS_A_VERB.match(text, end) is None

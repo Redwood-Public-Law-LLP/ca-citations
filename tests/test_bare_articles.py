@@ -23,6 +23,7 @@ def _inferred(text: str, *more: str) -> list[str]:
     [
         ('Further, article III, section 3, provides that "[t]he powers', "III-3"),
         ("does not violate article XI, section 10(a).", "XI-10"),
+        ("Article XVI, section 5 in turn provides:", "XVI-5"),
         ("Section 4 of article VII provides: ", "VII-4"),
         ("Subdivision (a) of section 10 of article XI additionally states", "XI-10"),
         ("Similarly, section 3 (g) of article XIII, which exempts", "XIII-3"),

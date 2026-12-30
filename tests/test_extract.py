@@ -1253,3 +1253,46 @@ def test_a_one_digit_decimal_section_before_a_capitalized_word_is_lost() -> None
 )
 def test_a_page_marker_inside_united_states_is_still_federal(text: str) -> None:
     assert extract(text) == []
+
+
+# --- a capitalized "Article" (2026-12-30) --------------------------------------
+#
+# The wording follows published Attorney General opinions, shortened.
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("State agencies provided for in Article IV of the California Constitution whose "
+         "meetings are open", {"IV"}),
+        ("Article VII of the Constitution includes within the state civil service", {"VII"}),
+        ("The amendment was designated as Article XXIV of the California Constitution.",
+         {"XXIV"}),
+        ("(Cal. Const., Art. XI, § 7.)", {"XI-7"}),
+        ("California Constitution, Article XI, Section 7", {"XI-7"}),
+        ("Article XIII A was adopted in 1978", {"XIII A"}),
+    ],
+)
+def test_a_capitalized_article_is_read_like_any_other(text: str, expected: set[str]) -> None:
+    assert articles(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Article VI, clause 2 of the United States Constitution provides",
+        "(U.S. Const., Art. I, § 8, cl. 3.)",
+        "Article VII of the Rivermont City Charter authorizes the combining of offices",
+        "Article II, Section 3 of the lease",
+        "Article XI, section 5 provides",
+        "as prescribed by this Article. If after readvertising",
+        "Under this Article. It is not the intent",
+    ],
+)
+def test_a_capital_letter_does_not_make_an_article_californias(text: str) -> None:
+    assert articles(text) == set()
+
+
+def test_a_capitalized_article_can_open_its_own_clause() -> None:
+    text = "In contrast to Cal. Const., art. VI, § 10, Article III, section 2, by its terms"
+    assert articles(text) == {"VI-10"}
