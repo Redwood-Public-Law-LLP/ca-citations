@@ -482,6 +482,38 @@ _FEDERAL_CONST_AFTER_RE = re.compile(
 )
 
 
+OTHER_STATE_NAME = (
+    r"\b(?:Alabama|Alaska|Arizona|Arkansas|Colorado|Connecticut|Delaware|Florida|Georgia"
+    r"|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland"
+    r"|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada"
+    r"|New\s+(?:Hampshire|Jersey|Mexico|York)|(?:North|South)\s+(?:Carolina|Dakota)|Ohio"
+    r"|Oklahoma|Oregon|Pennsylvania|Rhode\s+Island|Tennessee|Texas|Utah|Vermont|Virginia"
+    r"|Washington|Wisconsin|Wyoming)\b"
+)
+# Someone else's constitution by name: "the Nevada Constitution", "the
+# Constitution of the State of Nevada", "the SEIU Constitution". The
+# abbreviation is read as written, so not in a heading set in capitals.
+_OTHERS_BEFORE = re.compile(
+    rf"(?:{OTHER_STATE_NAME}\s+(?:[Ss]tate\s+)?|\bthe\s+(?!CAL|STATE\b)[A-Z]{{3,6}}\s+)$"
+)
+_OTHERS_AFTER = re.compile(
+    rf"\s+of\s+(?:the\s+(?:[Ss]tate|[Cc]ommonwealth)\s+of\s+)?{OTHER_STATE_NAME}"
+)
+# The same, directly after a section number or an article.
+_ANOTHERS_CONST_AFTER_RE = re.compile(
+    rf"\s*,?\s*of\s+the\s+(?:{OTHER_STATE_NAME}\s+(?:[Ss]tate\s+)?|(?!CAL|STATE\b)[A-Z]{{3,6}}\s+)"
+    r"Constitution\b"
+)
+
+
+def is_anothers_constitution(text: str, start: int, end: int) -> bool:
+    """Is the "Constitution" at text[start:end] another state's or a body's own?"""
+    return _OTHERS_AFTER.match(text, end) is not None or (
+        not text[start:end].isupper()
+        and _OTHERS_BEFORE.search(text, max(0, start - 40), start) is not None
+    )
+
+
 def is_federal_constitution(text: str, start: int, end: int) -> bool:
     """Is the "Const." / "Constitution" at text[start:end] the federal one?"""
     return (
@@ -810,15 +842,20 @@ def _attribute_constitution(
     if back is not None:
         article = " ".join(back.group("article").split())
         if back.group("const"):
-            if is_federal_constitution(text, back.start("const"), back.end("const")):
-                return False  # "U.S. Const., art. I, § 10"
+            span = back.span("const")
+            if is_federal_constitution(text, *span) or is_anothers_constitution(text, *span):
+                return False  # "U.S. Const., art. I, § 10", "Nevada Constitution, article X"
             return _Attribution("CONS", back.start(), subsection_end, article=article)
         if _FEDERAL_CONST_AFTER_RE.match(text, subsection_end):
             return False  # "article I, section 8 of the United States Constitution"
+        if _ANOTHERS_CONST_AFTER_RE.match(text, subsection_end):
+            return False  # "article X, section 2 of the Nevada Constitution"
         after = _CONST_AFTER_RE.match(text, subsection_end)
         if after is not None:
-            if _FEDERAL_AFTER_RE.match(text, after.end()):
-                return False  # "... of the Constitution of the United States"
+            if _FEDERAL_AFTER_RE.match(text, after.end()) or _OTHERS_AFTER.match(
+                text, after.end()
+            ):
+                return False  # "... of the Constitution of the United States", "of Nevada"
             return _Attribution("CONS", back.start(), after.end(), article=article)
         if const_seen:
             return _Attribution(
@@ -839,6 +876,10 @@ def _attribute_constitution(
             fwd.group("tail") and _FEDERAL_AFTER_RE.match(text, fwd.end())
         ):
             return False  # "section 8 of article I of the United States Constitution"
+        if _ANOTHERS_CONST_AFTER_RE.match(text, fwd.end("article")) or (
+            fwd.group("tail") and _OTHERS_AFTER.match(text, fwd.end())
+        ):
+            return False  # "section 2 of article X of the Nevada Constitution"
         if fwd.group("tail"):
             return _Attribution("CONS", anchor.start(), fwd.end(), article=article)
         if const_seen:
@@ -895,11 +936,12 @@ def scan(
     mentions = _find_code_mentions(text)
     mention_ends = [end for end, _ in mentions]
     declared = _statutory_defaults(text)
-    # Mentions of the federal Constitution do not make a later bare article
-    # a California one.
+    # Mentions of the federal Constitution, or another state's, do not make a
+    # later bare article a California one.
     const_positions = [
         m.start() for m in _CONST_MENTION_RE.finditer(text)
         if not is_federal_constitution(text, m.start(), m.end())
+        and not is_anothers_constitution(text, m.start(), m.end())
     ]
 
     for anchor in _ANCHOR_RE.finditer(text):

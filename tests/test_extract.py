@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from ca_citations import extract
+from ca_citations import extract, scan
 from ca_citations.extra import find_commencing, find_constitution
 
 
@@ -1253,3 +1253,70 @@ def test_a_one_digit_decimal_section_before_a_capitalized_word_is_lost() -> None
 )
 def test_a_page_marker_inside_united_states_is_still_federal(text: str) -> None:
     assert extract(text) == []
+
+
+# --- a capitalized "Article" (2026-12-30) --------------------------------------
+#
+# The wording follows published Attorney General opinions, shortened.
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("State agencies provided for in Article IV of the California Constitution whose "
+         "meetings are open", {"IV"}),
+        ("Article VII of the Constitution includes within the state civil service", {"VII"}),
+        ("The amendment was designated as Article XXIV of the California Constitution.",
+         {"XXIV"}),
+        ("(Cal. Const., Art. XI, § 7.)", {"XI-7"}),
+        ("California Constitution, Article XI, Section 7", {"XI-7"}),
+        ("Article XIII A was adopted in 1978", {"XIII A"}),
+        ("Article XI, Section 7 of the STATE Constitution", {"XI-7"}),
+        ("Article XI of the Constitution of the State of California", {"XI"}),
+    ],
+)
+def test_a_capitalized_article_is_read_like_any_other(text: str, expected: set[str]) -> None:
+    assert articles(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Article VI, clause 2 of the United States Constitution provides",
+        "(U.S. Const., Art. I, § 8, cl. 3.)",
+        "Article VII of the Rivermont City Charter authorizes the combining of offices",
+        "Article II, Section 3 of the lease",
+        "warehouses pursuant to Article X of the Nevada Constitution and Section 361.160",
+        "article X, section 2 of the Constitution of the State of Nevada",
+        "the Nevada Constitution, article X, section 2, provides",
+        "the pension fund established by Article XX of the SEIU Constitution",
+        "Article XI, section 5 provides",
+        "as prescribed by this Article. If after readvertising",
+        "Under this Article. It is not the intent",
+    ],
+)
+def test_an_article_of_something_else_is_not_californias(text: str) -> None:
+    assert articles(text) == set()
+
+
+def test_a_capitalized_article_can_open_its_own_clause() -> None:
+    text = "In contrast to Cal. Const., art. VI, § 10, Article III, section 2, by its terms"
+    assert articles(text) == {"VI-10"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "article X, section 2 of the Nevada Constitution",
+        "section 2 of article X of the Nevada Constitution",
+        "article X, section 2 of the Constitution of the State of Nevada",
+        "section 2 of article X of the Constitution of Nevada",
+        "the Nevada Constitution, article X, section 2",
+        "Article XX, section 2 of the SEIU Constitution",
+    ],
+)
+def test_scan_leaves_out_anothers_constitution(text: str) -> None:
+    """Even in a document that has already cited California's."""
+    assert scan(text) == []
+    both = scan("Cal. Const., art. XI, § 7, is like " + text)
+    assert [(c.article, c.section_num) for c in both] == [("XI", "7")]
